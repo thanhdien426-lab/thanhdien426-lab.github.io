@@ -22,13 +22,16 @@ window.CO_PHIEU.CTG = {
     S6: { ten: 'Người Quan Sát: VietinBank có hơn 13.800 tỷ đồng nợ có khả năng mất vốn', ngay: '28/01/2025', url: 'https://nguoiquansat.vn/vietinbank-ctg-co-hon-13-800-ty-dong-no-xau-kha-nang-mat-von-195074.html' },
     S7: { ten: 'Đại biểu Nhân dân: VietinBank năm 2024, chạy đà hiệu quả, bứt phá thành công', ngay: '24/02/2025', url: 'https://daibieunhandan.vn/vietinbank-nam-2024-chay-da-hieu-qua-but-pha-thanh-cong-10360227.html' },
     S8: { ten: 'StockAnalysis: lịch sử giá và thông tin CTG (HOSE)', ngay: '16/12/2026', url: 'https://stockanalysis.com/quote/hose/CTG/history/' },
-    S9: { ten: 'Báo Đầu tư: VietinBank quý I/2026 tiếp tục nền tảng tăng trưởng bền vững', ngay: '22/05/2026', url: 'https://baodautu.vn/vietinbank-quy-i2026-tiep-tuc-nen-tang-tang-truong-ben-vung-d602384.html' }
+    S9: { ten: 'Báo Đầu tư: VietinBank quý I/2026 tiếp tục nền tảng tăng trưởng bền vững', ngay: '22/05/2026', url: 'https://baodautu.vn/vietinbank-quy-i2026-tiep-tuc-nen-tang-tang-truong-ben-vung-d602384.html' },
+    S10: { ten: 'Bảng "Chỉ tiêu tài chính (Q3 - 2026)" do bạn chụp gửi (ảnh không ghi tên trang nguồn). EPS và P/E trong bảng khớp với StockAnalysis', ngay: '16/12/2026', url: null }
   },
 
   thiTruong: {
     gia: { v: 29800, nguon: 'S8', ghiChu: 'Giá đóng cửa phiên 16/12/2026 (đồng/cổ phiếu)' },
     soCP: { v: 7767000000, nguon: 'S2', kieu: 'tinh', ghiChu: 'Vốn điều lệ cuối 2025 là 77.670 tỷ đồng, chia cho mệnh giá 10.000 đ. StockAnalysis cũng ghi 7,77 tỷ cổ phiếu.' },
-    peThamKhao: { v: 5.44, nguon: 'S8', kieu: 'ben-thu-ba', ghiChu: 'P/E 4 quý gần nhất do StockAnalysis tự tính, chưa đối chiếu với BCTC' }
+    peThamKhao: { v: 5.44, nguon: 'S8', kieu: 'ben-thu-ba', ghiChu: 'P/E 4 quý gần nhất do StockAnalysis tự tính, chưa đối chiếu với BCTC' },
+    epsThamKhao: { v: 5479.48, nguon: 'S8', kieu: 'ben-thu-ba', ghiChu: 'EPS 4 quý gần nhất do StockAnalysis tự tính' },
+    pbThamKhao: { v: 1.12, nguon: 'S10', kieu: 'ben-thu-ba', ghiChu: 'P/B quý 3/2026 trong bảng chỉ tiêu tài chính bạn gửi' }
   },
 
   // Thứ tự: cũ -> mới. "loai": 'nam' (cả năm) hoặc 'luy-ke' (lũy kế trong năm).

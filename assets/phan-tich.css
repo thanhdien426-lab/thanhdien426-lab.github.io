@@ -85,3 +85,8 @@
 .pt-nguon li:target { background: var(--accent-soft); border-radius: 6px; }
 .pt-nk { border-top: 1px solid var(--border); padding: 8px 0; font-size: 0.92rem; }
 .pt-mienTru { text-align: center; color: var(--muted); font-size: 0.85rem; }
+.pt-kb input {
+  font: inherit; width: 100%; max-width: 120px; padding: 6px 8px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+}
+.pt-kb { min-width: 0; }

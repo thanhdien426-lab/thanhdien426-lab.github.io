@@ -225,7 +225,7 @@
     var ln4q = parseFloat(document.getElementById('pt-ln4q').value);
     var cb = document.getElementById('pt-giadinh');
     var soCP = cp.thiTruong.soCP.v;
-    var lnKieu = 'nhap';
+    var lnKieu = 'tinh';
     if (!(ln4q > 0) && cb && cb.checked) {
       for (var i = cp.ky.length - 1; i >= 0; i--) {
         var k = cp.ky[i];
@@ -244,24 +244,119 @@
     var html = '';
     html += the('Vốn hóa', gia > 0 ? so(gia * soCP / 1e9, 0) + ' tỷ đồng' : trong, 'tinh');
     var eps = ln4q > 0 ? ln4q * 1e9 / soCP : null;
-    html += the('EPS (lãi mỗi cổ phiếu)', eps ? dinhDang(eps, 'dong') : trong, eps ? (lnKieu === 'gia-dinh' ? 'gia-dinh' : 'tinh') : null,
-      lnKieu === 'gia-dinh' ? 'Từ lợi nhuận giả định ' + so(ln4q, 0) + ' tỷ' : '');
-    html += the('P/E', eps && gia > 0 ? dinhDang(gia / eps, 'lan') : trong, eps && gia > 0 ? (lnKieu === 'gia-dinh' ? 'gia-dinh' : 'tinh') : null);
-    var bvps = vcsh > 0 ? vcsh * 1e9 / soCP : null;
-    html += the('BVPS (giá trị sổ sách mỗi cổ phiếu)', bvps ? dinhDang(bvps, 'dong') : trong, bvps ? 'tinh' : null);
-    html += the('P/B', bvps && gia > 0 ? dinhDang(gia / bvps, 'lan') : trong, bvps && gia > 0 ? 'tinh' : null,
-      bvps ? '' : 'Cần nhập vốn chủ sở hữu ở trên');
+    var epsGhiChu = lnKieu === 'gia-dinh' ? 'Từ lợi nhuận giả định ' + so(ln4q, 0) + ' tỷ' : '';
+    var e3 = cp.thiTruong.epsThamKhao;
+    if (!eps && e3) {
+      eps = e3.v; lnKieu = 'ben-thu-ba';
+      epsGhiChu = e3.ghiChu + ' (' + e3.nguon + '). Điền ô lợi nhuận 4 quý ở trên để thay bằng số bạn tự kiểm tra.';
+    }
+    html += the('EPS (lãi mỗi cổ phiếu)', eps ? dinhDang(eps, 'dong') : trong, eps ? lnKieu : null, epsGhiChu);
+    html += the('P/E', eps && gia > 0 ? dinhDang(gia / eps, 'lan') : trong, eps && gia > 0 ? lnKieu : null);
+    var b = layBvps(cp);
+    html += the('BVPS (giá trị sổ sách mỗi cổ phiếu)', b ? dinhDang(b.v, 'dong') : trong, b ? b.kieu : null, b ? b.ghiChu : '');
+    html += the('P/B', b && gia > 0 ? dinhDang(gia / b.v, 'lan') : trong, b && gia > 0 ? b.kieu : null,
+      b ? '' : 'Cần nhập vốn chủ sở hữu ở trên');
     out.innerHTML = html;
 
     ghiLuu(khoaLuu(cp, 'gia'), document.getElementById('pt-gia').value);
     ghiLuu(khoaLuu(cp, 'vcsh'), document.getElementById('pt-vcsh').value);
     ghiLuu(khoaLuu(cp, 'ln4q'), document.getElementById('pt-ln4q').value);
     if (cb) ghiLuu(khoaLuu(cp, 'giadinh'), cb.checked ? '1' : '0');
+    tinhMayTinh(cp);
+  }
+
+  // Giá trị sổ sách mỗi cổ phiếu: ưu tiên vốn chủ sở hữu bạn nhập, nếu trống thì suy từ P/B tham khảo
+  function layBvps(cp) {
+    var el = document.getElementById('pt-vcsh');
+    var vcsh = el ? parseFloat(el.value) : NaN;
+    if (vcsh > 0) return { v: vcsh * 1e9 / cp.thiTruong.soCP.v, kieu: 'tinh', ghiChu: 'Vốn chủ sở hữu bạn nhập ÷ số cổ phiếu' };
+    var pb = cp.thiTruong.pbThamKhao, g = cp.thiTruong.gia;
+    if (pb && g) return {
+      v: g.v / pb.v, kieu: 'ben-thu-ba',
+      ghiChu: 'Suy ra từ P/B ' + so(pb.v) + ' (' + pb.nguon + ') tại giá ' + so(g.v, 0) + ' đ. Nhập vốn chủ sở hữu từ BCTC để thay bằng số chắc chắn hơn.'
+    };
+    return null;
+  }
+
+  // ---------- Máy tính: giá này đủ hấp dẫn chưa? ----------
+  var KICH_BAN = [
+    { id: 'xau', ten: 'Xấu', roe: 15, g: 5 },
+    { id: 'cs', ten: 'Cơ sở', roe: 18, g: 7 },
+    { id: 'tot', ten: 'Tốt', roe: 21, g: 8 }
+  ];
+  function oNhap(id, macDinh, cp) {
+    var v = docLuu(khoaLuu(cp, 'mt-' + id));
+    return '<input type="number" step="0.5" inputmode="decimal" id="mt-' + id + '" value="' + esc(v != null && v !== '' ? v : macDinh) + '">';
+  }
+  function veMayTinh(cp) {
+    var moc = cp.ky.filter(function (k) { return lay(k, 'roe'); })
+      .map(function (k) { return k.ten + ': ' + dinhDang(lay(k, 'roe').v, 'pct') + ' [' + lay(k, 'roe').nguon + ']'; }).join('; ');
+    return '<section class="pt-card"><h2>6. Giá này đủ hấp dẫn để mua chưa?</h2>' +
+      '<p class="pt-muted">Máy tính dùng <b>giả định của chính bạn</b>. Các ô dưới đây đều là giả định, đang điền sẵn <b>số ví dụ</b>. Hãy sửa theo suy nghĩ của bạn. Kết quả chỉ đúng khi giả định đúng.</p>' +
+      '<div class="pt-form">' +
+        '<label>Lợi nhuận bạn đòi hỏi mỗi năm, r (%)' + oNhap('r', 15, cp) +
+          '<small>Cách chọn: lấy lãi tiết kiệm 12 tháng, cộng thêm 6–8% bù cho rủi ro cổ phiếu. Đòi hỏi càng cao thì giá mua tối đa càng thấp.</small></label>' +
+        '<label>Biên an toàn (%)' + oNhap('bien', 20, cp) +
+          '<small>Mua thấp hơn giá trị hợp lý bao nhiêu % để phòng khi giả định sai. Thường dùng 20–30%.</small></label>' +
+      '</div>' +
+      '<div class="pt-cuon"><table class="pt-bang pt-kb"><thead><tr><th>Kịch bản</th><th>ROE dài hạn (%)</th><th>Tăng trưởng dài hạn g (%)</th></tr></thead><tbody>' +
+        KICH_BAN.map(function (k) {
+          return '<tr><th scope="row">' + k.ten + '</th><td>' + oNhap(k.id + '-roe', k.roe, cp) + '</td><td>' + oNhap(k.id + '-g', k.g, cp) + '</td></tr>';
+        }).join('') +
+      '</tbody></table></div>' +
+      '<p class="pt-muted">Mốc ROE đã công bố: ' + esc(moc || 'chưa có dữ liệu') + '. Kịch bản xấu nên thấp hơn mức thấp nhất từng thấy, vì ROE ngân hàng giảm mạnh khi kinh tế xấu và nợ xấu tăng. g nên thấp hơn r và không quá tốc độ tăng trưởng kinh tế danh nghĩa trong dài hạn.</p>' +
+      '<div id="mt-kq"></div>' +
+      '<details class="pt-help"><summary>Công thức máy tính dùng</summary>' +
+        '<p><b>P/B hợp lý</b> = (ROE − g) ÷ (r − g). Ngân hàng làm ra lợi nhuận trên vốn càng cao so với mức bạn đòi hỏi thì càng đáng giá hơn giá trị sổ sách.</p>' +
+        '<p><b>Giá trị hợp lý</b> = P/B hợp lý × giá trị sổ sách mỗi cổ phiếu (BVPS).</p>' +
+        '<p><b>Giá mua tối đa</b> = giá trị hợp lý × (1 − biên an toàn).</p>' +
+        '<p><b>Lợi nhuận kỳ vọng nếu mua ở giá hiện tại</b> = g + (ROE − g) ÷ P/B hiện tại. Đây là mức lợi nhuận mỗi năm bạn có thể kỳ vọng nếu kịch bản đó xảy ra, để so với r.</p>' +
+        '<p>Công thức giả định ROE và g giữ ổn định rất lâu. Thực tế không như vậy, nên hãy coi kết quả là một khoảng giá trị, không phải một con số chính xác.</p>' +
+      '</details></section>';
+  }
+  function tinhMayTinh(cp) {
+    var out = document.getElementById('mt-kq');
+    if (!out) return;
+    function val(id) {
+      var el = document.getElementById('mt-' + id);
+      ghiLuu(khoaLuu(cp, 'mt-' + id), el.value);
+      return parseFloat(el.value);
+    }
+    var r = val('r'), bien = val('bien');
+    var gia = parseFloat(document.getElementById('pt-gia').value);
+    var b = layBvps(cp);
+    if (!b || !(gia > 0)) { out.innerHTML = '<p class="pt-trong">Cần giá cổ phiếu và vốn chủ sở hữu (mục 5) để tính.</p>'; return; }
+    var pbNay = gia / b.v, dat = 0, hopLe = 0;
+    var rows = KICH_BAN.map(function (k) {
+      var roe = val(k.id + '-roe'), g = val(k.id + '-g');
+      if (!(r > g) || isNaN(roe) || isNaN(g)) {
+        return '<tr><th scope="row">' + k.ten + '</th><td colspan="5" class="pt-trong">Cần r lớn hơn g</td></tr>';
+      }
+      hopLe++;
+      var pbHL = (roe - g) / (r - g);
+      var gtri = pbHL * b.v;
+      var giaMax = gtri * (1 - (bien || 0) / 100);
+      var lnKyVong = g + (roe - g) / pbNay;
+      var ok = gia <= giaMax;
+      if (ok) dat++;
+      return '<tr><th scope="row">' + k.ten + '</th>' +
+        '<td>' + dinhDang(pbHL, 'lan') + '</td>' +
+        '<td>' + dinhDang(gtri, 'dong') + '</td>' +
+        '<td><b>' + dinhDang(giaMax, 'dong') + '</b></td>' +
+        '<td>' + so(lnKyVong, 1) + '%/năm</td>' +
+        '<td>' + (ok ? '🟢 Đạt' : '🔴 Chưa đạt') + '<div class="pt-ghichu">' +
+          (ok ? 'Giá thấp hơn giá mua tối đa ' + so((1 - gia / giaMax) * 100, 1) + '%' : 'Giá cao hơn giá mua tối đa ' + so((gia / giaMax - 1) * 100, 1) + '%') + '</div></td></tr>';
+    }).join('');
+    out.innerHTML =
+      '<p class="pt-muted">Đang dùng giá <b>' + so(gia, 0) + ' đ</b>, BVPS <b>' + so(b.v, 0) + ' đ</b> <span class="pt-kieu pt-kieu-' + b.kieu + '">' + NHAN_KIEU[b.kieu] + '</span>, nên P/B hiện tại là <b>' + so(pbNay) + ' lần</b>.</p>' +
+      '<div class="pt-cuon"><table class="pt-bang"><thead><tr><th>Kịch bản</th><th>P/B hợp lý</th><th>Giá trị hợp lý</th><th>Giá mua tối đa</th><th>Lợi nhuận kỳ vọng ở giá hiện tại</th><th>So với giá hiện tại</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (hopLe ? '<p class="pt-tongket">Theo giả định của bạn, giá ' + so(gia, 0) + ' đ đạt yêu cầu ở <b>' + dat + '/' + hopLe + '</b> kịch bản.</p>' +
+        '<p class="pt-muted">Cách đọc: đạt cả kịch bản Xấu nghĩa là giá vẫn ổn ngay cả khi mọi thứ không thuận lợi. Chỉ đạt kịch bản Tốt nghĩa là bạn đang trả tiền cho sự lạc quan. Đây là kết quả của phép tính trên giả định, không phải khuyến nghị mua hay bán.</p>' : '');
   }
 
   // ---------- Nhật ký ----------
   function veNhatKy(cp) {
-    return '<section class="pt-card"><h2>7. Nhật ký quyết định</h2>' +
+    return '<section class="pt-card"><h2>8. Nhật ký quyết định</h2>' +
       '<p class="pt-muted">Viết ra <b>vì sao</b> bạn mua (hoặc không mua) và <b>khi nào</b> bạn sẽ bán hoặc xem lại. Sau vài tháng, đọc lại để biết mình đúng hay sai ở đâu. Nhật ký chỉ lưu trên trình duyệt của máy này, không gửi đi đâu.</p>' +
       '<div class="pt-form">' +
         '<label>Quyết định<select id="nk-qd"><option>Chưa quyết định</option><option>Mua</option><option>Không mua</option><option>Bán</option></select></label>' +
@@ -329,8 +424,9 @@
 
     NHOM.forEach(function (n) { html += veBang(cp, n); });
     html += veDinhGia(cp);
+    html += veMayTinh(cp);
 
-    html += '<section class="pt-card"><h2>6. Tự động kiểm tra</h2>' +
+    html += '<section class="pt-card"><h2>7. Tự động kiểm tra</h2>' +
       '<p class="pt-tongket">' + BIEU.xanh + ' ' + dem.xanh + ' tốt · ' + BIEU.vang + ' ' + dem.vang + ' cần chú ý · ' + BIEU.do + ' ' + dem.do + ' đáng lo</p>' +
       '<ul class="pt-co">' + co.map(function (c) {
         return '<li class="pt-co-' + c.muc + '"><span class="pt-co-bieu">' + BIEU[c.muc] + '</span><div><b>' + esc(c.ten) + '</b>: ' + esc(c.chiTiet) +
@@ -348,7 +444,8 @@
     html += '<section class="pt-card"><h2>Nguồn</h2><ol class="pt-nguon">' +
       Object.keys(cp.nguon).map(function (k) {
         var n = cp.nguon[k];
-        return '<li id="nguon-' + esc(k) + '"><b>' + esc(k) + '</b>: <a href="' + esc(n.url) + '" target="_blank" rel="noopener">' + esc(n.ten) + '</a> <span class="pt-muted">(' + esc(n.ngay) + ')</span></li>';
+        var ten = n.url ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener">' + esc(n.ten) + '</a>' : esc(n.ten);
+        return '<li id="nguon-' + esc(k) + '"><b>' + esc(k) + '</b>: ' + ten + ' <span class="pt-muted">(' + esc(n.ngay) + ')</span></li>';
       }).join('') + '</ol>' +
       '<p class="pt-muted">Nguồn gốc nhất là BCTC đã kiểm toán, đăng tại investor.vietinbank.vn và trên HOSE. Khi số trên báo khác với BCTC, hãy tin BCTC.</p></section>';
 
@@ -363,6 +460,9 @@
       var el = document.getElementById(id);
       if (el) el.addEventListener('input', function () { tinhDinhGia(cp); });
       if (el) el.addEventListener('change', function () { tinhDinhGia(cp); });
+    });
+    app.querySelectorAll('[id^="mt-"]').forEach(function (el) {
+      el.addEventListener('input', function () { tinhMayTinh(cp); });
     });
     tinhDinhGia(cp);
 
