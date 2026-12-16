@@ -1,0 +1,87 @@
+/* Trang công cụ phân tích cổ phiếu, dùng lại biến màu của style.css */
+.pt-dau h1 { margin: 4px 0 2px; font-size: 1.8rem; }
+.pt-ten { margin: 0 0 4px; font-weight: 600; }
+.pt-muted { color: var(--muted); font-size: 0.9rem; }
+.pt-chon { float: right; font-size: 0.9rem; }
+
+.pt-luuy {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  background: var(--surface);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.92rem;
+}
+
+.pt-card {
+  margin: 20px 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.pt-card h2 { font-size: 1.2rem; margin: 0 0 10px; }
+
+.pt-cuon { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.pt-bang { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 520px; }
+.pt-bang th, .pt-bang td { padding: 8px 6px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.pt-bang thead th { font-size: 0.85rem; }
+.pt-bang tbody th { font-weight: 600; width: 32%; }
+.pt-bang th:first-child { position: sticky; left: 0; background: var(--surface); z-index: 1; }
+.pt-nhan { border-bottom: 1px dotted var(--muted); cursor: help; }
+
+.pt-so { font-weight: 700; color: var(--strong); }
+.pt-trong { color: var(--muted); font-style: italic; font-size: 0.85rem; }
+.pt-ghichu { color: var(--muted); font-size: 0.78rem; line-height: 1.35; margin-top: 2px; font-weight: 400; }
+.pt-ref {
+  font-size: 0.7rem; vertical-align: super; margin-left: 2px;
+  text-decoration: none; color: var(--link);
+}
+.pt-kieu {
+  display: inline-block; font-size: 0.7rem; padding: 0 6px; border-radius: 999px;
+  font-weight: 600; white-space: nowrap; vertical-align: middle;
+}
+.pt-kieu-tinh { background: #e0ecff; color: #1d4ed8; }
+.pt-kieu-ben-thu-ba { background: #fff1d6; color: #9a5b00; }
+.pt-kieu-gia-dinh { background: #f1e4ff; color: #7a2bd1; }
+:root[data-theme="dark"] .pt-kieu-tinh { background: #1d2c4a; color: #8ab4ff; }
+:root[data-theme="dark"] .pt-kieu-ben-thu-ba { background: #3d2e12; color: #ffc46b; }
+:root[data-theme="dark"] .pt-kieu-gia-dinh { background: #33204a; color: #d2a8ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pt-kieu-tinh { background: #1d2c4a; color: #8ab4ff; }
+  :root:not([data-theme="light"]) .pt-kieu-ben-thu-ba { background: #3d2e12; color: #ffc46b; }
+  :root:not([data-theme="light"]) .pt-kieu-gia-dinh { background: #33204a; color: #d2a8ff; }
+}
+
+.pt-form { display: grid; gap: 12px; margin: 10px 0; }
+.pt-form label { display: grid; gap: 4px; font-weight: 600; font-size: 0.92rem; }
+.pt-form small { font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.pt-form input[type="number"], .pt-form select, .pt-form textarea {
+  font: inherit; font-weight: 400; padding: 8px 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); width: 100%;
+}
+.pt-form .pt-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 400; }
+.pt-btn, .pt-xoa {
+  font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--accent);
+  background: var(--accent); color: #fff; padding: 8px 14px; font-weight: 600; justify-self: start;
+}
+.pt-xoa { background: none; color: var(--muted); border-color: var(--border); padding: 0 8px; font-size: 0.8rem; font-weight: 400; float: right; }
+
+.pt-so-ky { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+.pt-o { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--bg); }
+.pt-o-nhan { font-size: 0.8rem; color: var(--muted); }
+.pt-o-gt { font-size: 1.15rem; font-weight: 700; color: var(--strong); }
+
+.pt-tongket { font-weight: 600; }
+.pt-co { list-style: none; padding: 0; margin: 0; }
+.pt-co li { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+.pt-co-bieu { flex: none; }
+
+.pt-help summary { cursor: pointer; font-weight: 600; color: var(--link); }
+.pt-dl dt { font-weight: 700; margin-top: 10px; }
+.pt-dl dd { margin: 2px 0 0; color: var(--text); font-size: 0.92rem; }
+.pt-nguon { font-size: 0.88rem; padding-left: 1.2em; }
+.pt-nguon li { margin: 6px 0; word-break: break-word; }
+.pt-nguon li:target { background: var(--accent-soft); border-radius: 6px; }
+.pt-nk { border-top: 1px solid var(--border); padding: 8px 0; font-size: 0.92rem; }
+.pt-mienTru { text-align: center; color: var(--muted); font-size: 0.85rem; }
