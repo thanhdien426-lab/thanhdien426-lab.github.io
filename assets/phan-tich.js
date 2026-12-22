@@ -42,7 +42,18 @@
     noXau: { nhan: 'Nợ xấu (nhóm 3–5)', dv: 'ty', gt: 'Các khoản vay quá hạn trên 90 ngày hoặc bị đánh giá khó thu hồi.' },
     tyLeNoXau: { nhan: 'Tỷ lệ nợ xấu', dv: 'pct', gt: 'Nợ xấu chiếm bao nhiêu % tổng cho vay. NHNN yêu cầu giữ dưới 3%.' },
     duPhongSoDu: { nhan: 'Số dư dự phòng cho vay', dv: 'ty', gt: 'Tổng "quỹ phòng thân" ngân hàng đã tích lũy để bù cho nợ không đòi được.' },
-    baoPhu: { nhan: 'Tỷ lệ bao phủ nợ xấu', dv: 'pct', gt: 'Số dư dự phòng chia cho nợ xấu. Trên 100% nghĩa là kể cả khi mất trắng toàn bộ nợ xấu, ngân hàng vẫn đã để dành đủ tiền bù.' }
+    baoPhu: { nhan: 'Tỷ lệ bao phủ nợ xấu', dv: 'pct', gt: 'Số dư dự phòng chia cho nợ xấu. Trên 100% nghĩa là kể cả khi mất trắng toàn bộ nợ xấu, ngân hàng vẫn đã để dành đủ tiền bù.' },
+    vcsh: { nhan: 'Vốn chủ sở hữu', dv: 'ty', gt: 'Phần tài sản thuộc về cổ đông sau khi trừ hết nợ. Dùng để tính giá trị sổ sách mỗi cổ phiếu (BVPS) và P/B.' },
+    khongKyHan: { nhan: 'Tiền gửi không kỳ hạn của khách hàng', dv: 'ty', gt: 'Tiền khách để trong tài khoản thanh toán, ngân hàng trả lãi gần như bằng 0. Đây là phần chính của CASA.' },
+    tyLeKKH: { nhan: 'Tỷ lệ không kỳ hạn / tiền gửi', dv: 'pct', gt: 'Tỷ lệ này giảm nghĩa là khách chuyển sang gửi có kỳ hạn, ngân hàng phải trả lãi nhiều hơn.' },
+    nhom1: { nhan: 'Nhóm 1: Nợ đủ tiêu chuẩn', dv: 'ty', gt: 'Khoản vay trả đúng hạn, hoặc quá hạn dưới 10 ngày.' },
+    nhom2: { nhan: 'Nhóm 2: Nợ cần chú ý', dv: 'ty', gt: 'Quá hạn từ 10 đến 90 ngày. Chưa tính là nợ xấu, nhưng là nơi nợ xấu tương lai bắt đầu.' },
+    tyLeNhom2: { nhan: 'Tỷ lệ nợ nhóm 2', dv: 'pct', gt: 'Nợ cần chú ý chia cho tổng cho vay. Tăng là dấu hiệu sớm của nợ xấu.' },
+    nhom3: { nhan: 'Nhóm 3: Nợ dưới tiêu chuẩn', dv: 'ty', gt: 'Quá hạn 91 đến 180 ngày. Thường là nợ vừa mới chuyển thành nợ xấu.' },
+    nhom4: { nhan: 'Nhóm 4: Nợ nghi ngờ', dv: 'ty', gt: 'Quá hạn 181 đến 360 ngày.' },
+    nhom5: { nhan: 'Nhóm 5: Nợ có khả năng mất vốn', dv: 'ty', gt: 'Quá hạn trên 360 ngày. Ngân hàng thường dùng dự phòng để xử lý nhóm này.' },
+    noDaXuLy: { nhan: 'Nợ khó đòi đã xử lý (ngoại bảng)', dv: 'ty', gt: 'Nợ đã dùng dự phòng xóa khỏi bảng cân đối nhưng ngân hàng vẫn tiếp tục đòi. Phần đòi được sẽ thành lợi nhuận.' },
+    xuLyDuPhong: { nhan: 'Nợ xấu xử lý bằng dự phòng trong kỳ', dv: 'ty', gt: 'Số nợ xấu ngân hàng dùng tiền dự phòng để xóa trong kỳ. Xử lý nhiều làm tỷ lệ nợ xấu trông thấp hơn.' }
   };
 
   var NHOM = [
@@ -63,6 +74,7 @@
   }
   function dinhDang(v, dv) {
     if (dv === 'ty') return v >= 100000 ? so(v / 1000, 0) + ' nghìn tỷ' : so(v, 0) + ' tỷ';
+    if (dv === 'tyDu') return so(v, 0) + ' tỷ';
     if (dv === 'tang') return (v > 0 ? '+' : '') + so(v, 1) + '%';
     if (dv === 'pct') return so(v, 2) + '%';
     if (dv === 'dong') return so(v, 0) + ' đ';
@@ -118,6 +130,60 @@
       if (d) return { d: d, ky: cp.ky[i], idx: i };
     }
     return null;
+  }
+
+  // ---------- Số đọc trực tiếp từ BCTC gốc ----------
+  // Trả về {canDoi: {key: [kyNay, kySoSanh]}, ketQua: {...}} kèm các chỉ số tự tính
+  function bctcTinh(cp) {
+    var b = cp.bctc;
+    if (!b) return null;
+    var cd = {}, kq = {}, k;
+    for (k in b.canDoi.so) cd[k] = b.canDoi.so[k].slice();
+    for (k in b.ketQua.so) kq[k] = b.ketQua.so[k].slice();
+    function moi(f) { return [0, 1].map(f); }
+    if (cd.nhom3 && cd.nhom4 && cd.nhom5) cd.noXau = moi(function (i) { return cd.nhom3[i] + cd.nhom4[i] + cd.nhom5[i]; });
+    if (cd.noXau && cd.choVay) cd.tyLeNoXau = moi(function (i) { return cd.noXau[i] / cd.choVay[i] * 100; });
+    if (cd.nhom2 && cd.choVay) cd.tyLeNhom2 = moi(function (i) { return cd.nhom2[i] / cd.choVay[i] * 100; });
+    if (cd.duPhongSoDu && cd.noXau) cd.baoPhu = moi(function (i) { return cd.duPhongSoDu[i] / cd.noXau[i] * 100; });
+    if (cd.khongKyHan && cd.tienGui) cd.tyLeKKH = moi(function (i) { return cd.khongKyHan[i] / cd.tienGui[i] * 100; });
+    if (kq.ppop && kq.opex) kq.toi = moi(function (i) { return kq.ppop[i] + kq.opex[i]; });
+    if (kq.opex && kq.toi) kq.cir = moi(function (i) { return kq.opex[i] / kq.toi[i] * 100; });
+    return { canDoi: cd, ketQua: kq };
+  }
+  var TU_TINH = { noXau: 1, tyLeNoXau: 1, tyLeNhom2: 1, baoPhu: 1, tyLeKKH: 1, toi: 1, cir: 1 };
+
+  function veBctc(cp) {
+    var t = bctcTinh(cp);
+    if (!t) return '';
+    var b = cp.bctc;
+    function bang(cot, dl, keys) {
+      var head = '<tr><th>Chỉ tiêu</th><th>' + esc(cot[0]) + '</th><th>' + esc(cot[1]) + '</th><th>Thay đổi</th></tr>';
+      var rows = keys.filter(function (k) { return dl[k]; }).map(function (k) {
+        var cs = CHI_SO[k], v = dl[k], dv = cs.dv === 'pct' ? 'pct' : 'tyDu';
+        var doi;
+        if (cs.dv === 'pct') {
+          var d = v[0] - v[1];
+          doi = (d > 0 ? '+' : '') + so2(d) + ' điểm %';
+        } else {
+          doi = v[1] ? dinhDang((v[0] / v[1] - 1) * 100, 'tang') : '';
+        }
+        return '<tr><th scope="row"><span class="pt-nhan" title="' + esc(cs.gt) + '">' + esc(cs.nhan) + '</span>' +
+          (TU_TINH[k] ? ' <span class="pt-kieu pt-kieu-tinh">tự tính</span>' : '') + '</th>' +
+          '<td><span class="pt-so">' + dinhDang(v[0], dv) + '</span></td><td>' + dinhDang(v[1], dv) + '</td><td>' + doi + '</td></tr>';
+      }).join('');
+      return '<div class="pt-cuon"><table class="pt-bang"><thead>' + head + '</thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    function so2(x) { return so(x, 2); }
+    return '<section class="pt-card"><h2>5. Đọc sâu ' + esc(b.ten) + '</h2>' +
+      '<p class="pt-muted">Số đọc trực tiếp từ BCTC gốc <a class="pt-ref" href="#nguon-' + esc(b.nguon) + '">' + esc(b.nguon) + '</a>, đơn vị tỷ đồng, làm tròn từ triệu đồng. ' +
+        '<b>Đây là số riêng lẻ</b> (chỉ ngân hàng mẹ), nên hơi khác số hợp nhất ở các bảng trên. Đừng trộn hai loại số khi so sánh.</p>' +
+      '<h3 class="pt-h3">Bảng cân đối và chất lượng nợ</h3>' +
+      bang(b.canDoi.cot, t.canDoi, ['vcsh', 'tongTS', 'choVay', 'tienGui', 'khongKyHan', 'tyLeKKH', 'nhom1', 'nhom2', 'tyLeNhom2', 'nhom3', 'nhom4', 'nhom5', 'noXau', 'tyLeNoXau', 'duPhongSoDu', 'baoPhu', 'noDaXuLy']) +
+      '<h3 class="pt-h3">Kết quả kinh doanh</h3>' +
+      bang(b.ketQua.cot, t.ketQua, ['nii', 'toi', 'opex', 'cir', 'ppop', 'duPhongCP', 'lntt', 'lnst', 'xuLyDuPhong']) +
+      '<details class="pt-help"><summary>Vì sao phải xem từng nhóm nợ?</summary>' +
+        '<p>Tỷ lệ nợ xấu chỉ là một con số tổng. Ngân hàng có thể giữ con số này thấp bằng cách dùng dự phòng để xóa nợ nhóm 5. Muốn biết nợ xấu <b>mới</b> có đang hình thành hay không, hãy xem <b>nhóm 2</b> (sắp thành nợ xấu) và <b>nhóm 3</b> (vừa thành nợ xấu).</p>' +
+      '</details></section>';
   }
 
   // ---------- Cờ cảnh báo ----------
@@ -176,6 +242,30 @@
         them('vang', 'Dự phòng ' + ky.ten, 'Chi phí dự phòng tăng ' + dinhDang(dp.v, 'tang') + ', nhanh hơn lợi nhuận (' + dinhDang(ln.v, 'tang') + ')', 'Dự phòng tăng nhanh có thể báo hiệu ngân hàng lo ngại nợ xấu');
       }
     });
+    // Từ BCTC gốc (riêng lẻ)
+    var t = bctcTinh(cp);
+    if (t) {
+      var cd = t.canDoi, cot = cp.bctc.canDoi.cot.map(function (c) { return c.replace(/ \(.*\)/, ''); }), nhanB = ' (' + cp.bctc.ten + ')';
+      if (cd.tyLeNhom2) {
+        var tang2 = cd.tyLeNhom2[0] > cd.tyLeNhom2[1];
+        them(tang2 ? 'vang' : 'xanh', 'Nợ cần chú ý (nhóm 2)' + nhanB,
+          (tang2 ? 'Tăng' : 'Không tăng') + ': ' + so(cd.tyLeNhom2[1]) + '% (' + cot[1] + ') → ' + so(cd.tyLeNhom2[0]) + '% (' + cot[0] + ')',
+          'Nợ nhóm 2 tăng là dấu hiệu sớm của nợ xấu trong các quý tới');
+      }
+      if (cd.nhom3 && cd.nhom3[1]) {
+        var g3 = (cd.nhom3[0] / cd.nhom3[1] - 1) * 100;
+        them(g3 > 50 ? 'vang' : 'xanh', 'Nợ xấu mới hình thành (nhóm 3)' + nhanB,
+          'Từ ' + so(cd.nhom3[1], 0) + ' tỷ lên ' + so(cd.nhom3[0], 0) + ' tỷ (' + dinhDang(g3, 'tang') + ')' +
+          (cp.bctc.ketQua.so.xuLyDuPhong ? '. Trong kỳ ngân hàng đã dùng dự phòng xóa ' + so(cp.bctc.ketQua.so.xuLyDuPhong[0], 0) + ' tỷ nợ xấu, nên tỷ lệ nợ xấu tổng chỉ tăng nhẹ.' : ''),
+          'Nhóm 3 tăng mạnh nghĩa là có nhiều khoản vay vừa chuyển thành nợ xấu');
+      }
+      if (cd.tyLeKKH) {
+        var giamK = cd.tyLeKKH[0] < cd.tyLeKKH[1];
+        them(giamK ? 'vang' : 'xanh', 'Tiền gửi không kỳ hạn' + nhanB,
+          (giamK ? 'Giảm' : 'Không giảm') + ': ' + so(cd.tyLeKKH[1]) + '% → ' + so(cd.tyLeKKH[0]) + '% tổng tiền gửi',
+          'Tỷ lệ này giảm nghĩa là chi phí vốn của ngân hàng có xu hướng tăng');
+      }
+    }
     return kq;
   }
 
@@ -190,17 +280,19 @@
     for (var i = cp.ky.length - 1; i >= 0; i--) {
       if (cp.ky[i].loai === 'luy-ke' && lay(cp.ky[i], 'lnstMe')) { lk = cp.ky[i]; break; }
     }
-    var vcshCongBo = ganNhat(cp, 'vcsh');
+    var vg = ganNhat(cp, 'vcsh');
+    var vcshCongBo = vg ? vg.d : cp.thiTruong.vcsh;
     var pe3 = cp.thiTruong.peThamKhao;
 
     return '' +
-      '<section class="pt-card"><h2>5. Định giá: giá này đắt hay rẻ?</h2>' +
+      '<section class="pt-card"><h2>6. Định giá: giá này đắt hay rẻ?</h2>' +
       '<p class="pt-muted">Ô có sẵn số là số đã công bố. Ô trống là số chưa tìm được từ nguồn uy tín: bạn tự điền từ BCTC (hướng dẫn ở mỗi ô). Bạn điền gì thì trình duyệt lưu lại trên máy này.</p>' +
       '<div class="pt-form">' +
         '<label>Giá cổ phiếu (đồng)<input type="number" id="pt-gia" inputmode="numeric" value="' + esc(docLuu(khoaLuu(cp, 'gia')) || gia.v) + '">' +
           '<small>Mặc định: giá đóng cửa ' + esc(gia.ghiChu ? gia.ghiChu.replace('Giá đóng cửa ', '') : '') + ' <a class="pt-ref" href="#nguon-' + esc(gia.nguon) + '">' + esc(gia.nguon) + '</a>. Bạn tự cập nhật giá mới.</small></label>' +
-        '<label>Vốn chủ sở hữu của cổ đông mẹ (tỷ đồng)<input type="number" id="pt-vcsh" inputmode="numeric" placeholder="chưa có dữ liệu" value="' + esc(docLuu(khoaLuu(cp, 'vcsh')) || (vcshCongBo ? vcshCongBo.d.v : '')) + '">' +
-          '<small>Lấy ở <b>Bảng cân đối kế toán hợp nhất</b> trong BCTC mới nhất, dòng "Vốn chủ sở hữu" (trừ phần "Lợi ích của cổ đông không kiểm soát" nếu có).</small></label>' +
+        '<label>Vốn chủ sở hữu của cổ đông mẹ (tỷ đồng)<input type="number" id="pt-vcsh" inputmode="numeric" placeholder="chưa có dữ liệu" value="' + esc(docLuu(khoaLuu(cp, 'vcsh')) || (vcshCongBo ? vcshCongBo.v : '')) + '">' +
+          '<small>' + (vcshCongBo ? 'Mặc định: ' + so(vcshCongBo.v, 0) + ' tỷ <a class="pt-ref" href="#nguon-' + esc(vcshCongBo.nguon) + '">' + esc(vcshCongBo.nguon) + '</a>. ' + esc(vcshCongBo.ghiChu || '') + ' ' : '') +
+          'Khi có BCTC hợp nhất, lấy ở <b>Bảng cân đối kế toán hợp nhất</b>, dòng "Vốn chủ sở hữu" (trừ phần "Lợi ích của cổ đông không kiểm soát" nếu có).</small></label>' +
         '<label>LNST cổ đông mẹ 4 quý gần nhất (tỷ đồng)<input type="number" id="pt-ln4q" inputmode="numeric" placeholder="chưa có dữ liệu" value="' + esc(docLuu(khoaLuu(cp, 'ln4q')) || '') + '">' +
           '<small>Cộng "Lợi nhuận sau thuế của cổ đông ngân hàng mẹ" của 4 quý gần nhất, lấy từ BCTC từng quý.</small></label>' +
         (lk ? '<label class="pt-check"><input type="checkbox" id="pt-giadinh"' + (docLuu(khoaLuu(cp, 'giadinh')) === '1' ? ' checked' : '') + '> Khi ô trên trống, dùng <b>giả định</b>: lợi nhuận cả năm = ' + esc(lk.ten) + ' × 4/3</label>' : '') +
@@ -269,7 +361,7 @@
   function layBvps(cp) {
     var el = document.getElementById('pt-vcsh');
     var vcsh = el ? parseFloat(el.value) : NaN;
-    if (vcsh > 0) return { v: vcsh * 1e9 / cp.thiTruong.soCP.v, kieu: 'tinh', ghiChu: 'Vốn chủ sở hữu bạn nhập ÷ số cổ phiếu' };
+    if (vcsh > 0) return { v: vcsh * 1e9 / cp.thiTruong.soCP.v, kieu: 'tinh', ghiChu: 'Vốn chủ sở hữu ở ô trên ÷ số cổ phiếu' };
     var pb = cp.thiTruong.pbThamKhao, g = cp.thiTruong.gia;
     if (pb && g) return {
       v: g.v / pb.v, kieu: 'ben-thu-ba',
@@ -291,7 +383,7 @@
   function veMayTinh(cp) {
     var moc = cp.ky.filter(function (k) { return lay(k, 'roe'); })
       .map(function (k) { return k.ten + ': ' + dinhDang(lay(k, 'roe').v, 'pct') + ' [' + lay(k, 'roe').nguon + ']'; }).join('; ');
-    return '<section class="pt-card"><h2>6. Giá này đủ hấp dẫn để mua chưa?</h2>' +
+    return '<section class="pt-card"><h2>7. Giá này đủ hấp dẫn để mua chưa?</h2>' +
       '<p class="pt-muted">Máy tính dùng <b>giả định của chính bạn</b>. Các ô dưới đây đều là giả định, đang điền sẵn <b>số ví dụ</b>. Hãy sửa theo suy nghĩ của bạn. Kết quả chỉ đúng khi giả định đúng.</p>' +
       '<div class="pt-form">' +
         '<label>Lợi nhuận bạn đòi hỏi mỗi năm, r (%)' + oNhap('r', 15, cp) +
@@ -325,7 +417,7 @@
     var r = val('r'), bien = val('bien');
     var gia = parseFloat(document.getElementById('pt-gia').value);
     var b = layBvps(cp);
-    if (!b || !(gia > 0)) { out.innerHTML = '<p class="pt-trong">Cần giá cổ phiếu và vốn chủ sở hữu (mục 5) để tính.</p>'; return; }
+    if (!b || !(gia > 0)) { out.innerHTML = '<p class="pt-trong">Cần giá cổ phiếu và vốn chủ sở hữu (mục 6) để tính.</p>'; return; }
     var pbNay = gia / b.v, dat = 0, hopLe = 0;
     var rows = KICH_BAN.map(function (k) {
       var roe = val(k.id + '-roe'), g = val(k.id + '-g');
@@ -356,7 +448,7 @@
 
   // ---------- Nhật ký ----------
   function veNhatKy(cp) {
-    return '<section class="pt-card"><h2>8. Nhật ký quyết định</h2>' +
+    return '<section class="pt-card"><h2>9. Nhật ký quyết định</h2>' +
       '<p class="pt-muted">Viết ra <b>vì sao</b> bạn mua (hoặc không mua) và <b>khi nào</b> bạn sẽ bán hoặc xem lại. Sau vài tháng, đọc lại để biết mình đúng hay sai ở đâu. Nhật ký chỉ lưu trên trình duyệt của máy này, không gửi đi đâu.</p>' +
       '<div class="pt-form">' +
         '<label>Quyết định<select id="nk-qd"><option>Chưa quyết định</option><option>Mua</option><option>Không mua</option><option>Bán</option></select></label>' +
@@ -423,10 +515,11 @@
       'Rê chuột hoặc chạm vào tên chỉ số để xem giải thích. Mục cuối trang giải thích tất cả các chỉ số.</div>';
 
     NHOM.forEach(function (n) { html += veBang(cp, n); });
+    html += veBctc(cp);
     html += veDinhGia(cp);
     html += veMayTinh(cp);
 
-    html += '<section class="pt-card"><h2>7. Tự động kiểm tra</h2>' +
+    html += '<section class="pt-card"><h2>8. Tự động kiểm tra</h2>' +
       '<p class="pt-tongket">' + BIEU.xanh + ' ' + dem.xanh + ' tốt · ' + BIEU.vang + ' ' + dem.vang + ' cần chú ý · ' + BIEU.do + ' ' + dem.do + ' đáng lo</p>' +
       '<ul class="pt-co">' + co.map(function (c) {
         return '<li class="pt-co-' + c.muc + '"><span class="pt-co-bieu">' + BIEU[c.muc] + '</span><div><b>' + esc(c.ten) + '</b>: ' + esc(c.chiTiet) +

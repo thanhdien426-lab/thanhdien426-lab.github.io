@@ -90,3 +90,4 @@
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
 }
 .pt-kb { min-width: 0; }
+.pt-h3 { font-size: 1rem; margin: 14px 0 6px; }

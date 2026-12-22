@@ -11,7 +11,7 @@ window.CO_PHIEU.CTG = {
   ten: 'Ngân hàng TMCP Công Thương Việt Nam (VietinBank)',
   san: 'HOSE',
   loai: 'ngan-hang',
-  capNhat: '16/12/2026',
+  capNhat: '22/12/2026',
 
   nguon: {
     S1: { ten: 'BBW: VietinBank trích lập gần 7.800 tỷ dự phòng quý III, lợi nhuận vẫn tăng 29% (theo BCTC hợp nhất Q3/2026)', ngay: '03/11/2026', url: 'https://bbw.vn/vietinbank-trich-lap-gan-7800-ti-dong-du-phong-quy-iii-loi-nhuan-van-tang-29-61285.html' },
@@ -23,7 +23,8 @@ window.CO_PHIEU.CTG = {
     S7: { ten: 'Đại biểu Nhân dân: VietinBank năm 2024, chạy đà hiệu quả, bứt phá thành công', ngay: '24/02/2025', url: 'https://daibieunhandan.vn/vietinbank-nam-2024-chay-da-hieu-qua-but-pha-thanh-cong-10360227.html' },
     S8: { ten: 'StockAnalysis: lịch sử giá và thông tin CTG (HOSE)', ngay: '16/12/2026', url: 'https://stockanalysis.com/quote/hose/CTG/history/' },
     S9: { ten: 'Báo Đầu tư: VietinBank quý I/2026 tiếp tục nền tảng tăng trưởng bền vững', ngay: '22/05/2026', url: 'https://baodautu.vn/vietinbank-quy-i2026-tiep-tuc-nen-tang-tang-truong-ben-vung-d602384.html' },
-    S10: { ten: 'Bảng "Chỉ tiêu tài chính (Q3 - 2026)" do bạn chụp gửi (ảnh không ghi tên trang nguồn). EPS và P/E trong bảng khớp với StockAnalysis', ngay: '16/12/2026', url: null }
+    S10: { ten:'Bảng "Chỉ tiêu tài chính (Q3 - 2026)" do bạn chụp gửi (ảnh không ghi tên trang nguồn). EPS và P/E trong bảng khớp với StockAnalysis', ngay: '16/12/2026', url: null },
+    S11: { ten: 'BCTC riêng lẻ quý III/2026 của VietinBank (bản có chữ ký số, công bố 30/10/2026 tại investor.vietinbank.vn). Bạn tải về và mình đọc trực tiếp', ngay: '30/10/2026', url: null }
   },
 
   thiTruong: {
@@ -31,7 +32,43 @@ window.CO_PHIEU.CTG = {
     soCP: { v: 7767000000, nguon: 'S2', kieu: 'tinh', ghiChu: 'Vốn điều lệ cuối 2025 là 77.670 tỷ đồng, chia cho mệnh giá 10.000 đ. StockAnalysis cũng ghi 7,77 tỷ cổ phiếu.' },
     peThamKhao: { v: 5.44, nguon: 'S8', kieu: 'ben-thu-ba', ghiChu: 'P/E 4 quý gần nhất do StockAnalysis tự tính, chưa đối chiếu với BCTC' },
     epsThamKhao: { v: 5479.48, nguon: 'S8', kieu: 'ben-thu-ba', ghiChu: 'EPS 4 quý gần nhất do StockAnalysis tự tính' },
+    vcsh: { v: 199498, nguon: 'S11', ghiChu: 'Vốn chủ sở hữu RIÊNG LẺ tại 30/09/2026. Số hợp nhất (tính cả công ty con) sẽ cao hơn một chút.' },
     pbThamKhao: { v: 1.12, nguon: 'S10', kieu: 'ben-thu-ba', ghiChu: 'P/B quý 3/2026 trong bảng chỉ tiêu tài chính bạn gửi' }
+  },
+
+  // Số đọc trực tiếp từ BCTC gốc (tỷ đồng, làm tròn từ triệu đồng). [kỳ này, kỳ so sánh]
+  bctc: {
+    ten: 'BCTC riêng lẻ quý III/2026',
+    nguon: 'S11',
+    canDoi: {
+      cot: ['30/09/2026', '31/12/2025 (đã kiểm toán)'],
+      so: {
+        vcsh: [199498, 172387],
+        tongTS: [2917916, 2735389],
+        choVay: [2123573, 1975769],
+        tienGui: [1939515, 1790692],
+        khongKyHan: [438969, 444566],
+        nhom1: [2074916, 1936725],
+        nhom2: [22995, 17244],
+        nhom3: [7510, 1468],
+        nhom4: [2909, 572],
+        nhom5: [15243, 19760],
+        duPhongSoDu: [41169, 34603],
+        noDaXuLy: [203286, 185074]
+      }
+    },
+    ketQua: {
+      cot: ['9 tháng 2026', '9 tháng 2025'],
+      so: {
+        nii: [60845, 47508],
+        opex: [18258, 16170],
+        ppop: [59029, 44466],
+        duPhongCP: [20708, 16938],
+        lntt: [38321, 27528],
+        lnst: [30623, 22033],
+        xuLyDuPhong: [14142, 15176]
+      }
+    }
   },
 
   // Thứ tự: cũ -> mới. "loai": 'nam' (cả năm) hoặc 'luy-ke' (lũy kế trong năm).
