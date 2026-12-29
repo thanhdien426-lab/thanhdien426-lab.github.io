@@ -10,6 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 OUT = HERE.parent / "thi-truong" / "data.js"  # thư mục được xuất bản lên web
+MA_OUT = HERE.parent / "thi-truong" / "ma.js"
 VN = timezone(timedelta(hours=7))
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
 VND = "https://api-finfo.vndirect.com.vn/v4/"
@@ -173,13 +174,85 @@ def vn_sectors():
     return {"ds": sorted(ds, key=lambda x: -x[1]), "ngay": d, "nguon": "VNDIRECT"}
 
 
-def vn_stocks():
-    """Giá mọi cổ phiếu, để mã theo dõi chỉ nằm trong trình duyệt của người dùng, không phải đưa lên GitHub."""
-    d = last_session()
-    rows = get_json(VND + f"stock_prices?q=date:{d}~type:STOCK&size=3000&fields=code,close,pctChange")["data"]
-    if len(rows) < 300:
-        raise ValueError(f"chỉ có {len(rows)} mã")
-    return {"ngay": d, "nguon": "VNDIRECT", "ds": {r["code"]: [r["close"], round(r["pctChange"], 2)] for r in rows}}
+def pick_sessions(dates):
+    """dates: các phiên, mới nhất trước. Trả (phiên cuối, phiên trước, mốc 1 tuần, mốc 1 tháng)."""
+    def before(days):
+        target = (date.fromisoformat(dates[0]) - timedelta(days=days)).isoformat()
+        return next(d for d in dates if d <= target)
+    return dates[0], dates[1], before(7), before(30)
+
+
+ALERTS = {"nomargin", "control", "halt", "suspend", "noticed", "alert"}
+RIGHTS = {"DIVIDEND", "STOCKDIV", "KINDDIV", "ISSUE", "MEETING", "meetingRight", "POLL", "ADPAYDATE"}
+OFFICIAL = {"HOSE", "HNX", "UPCOM", "VSD"}  # công bố thông tin chính thức
+
+
+def build_stocks(prices, foreign, recs, events, news_rows, today):
+    """Gộp mọi thứ theo mã. prices: 4 danh sách dòng giá (cuối, trước, 1 tuần, 1 tháng)."""
+    last, prev, week, month = [{r["code"]: r for r in rows} for rows in prices]
+    out = {}
+    for code, r in last.items():
+        def change(old, code=code, r=r):
+            o = old.get(code)
+            return pct(r["adClose"], o["adClose"]) if o and o.get("adClose") else None
+        out[code] = {"q": [round(r["close"] * 1000), change(prev), change(week), change(month)]}
+    for i, rows in enumerate(foreign):  # phiên mới nhất trước
+        for r in rows:
+            if r["code"] in out:
+                nn = out[r["code"]].setdefault("nn", [0, 0])
+                if i == 0:
+                    nn[0] = round(r["netVal"] / 1e9, 1)
+                nn[1] = round(nn[1] + r["netVal"] / 1e9, 1)
+
+    def add(code, key, row, limit):
+        if code in out:
+            lst = out[code].setdefault(key, [])
+            if len(lst) < limit:
+                lst.append(row)
+
+    for r in sorted(recs, key=lambda r: r["reportDate"], reverse=True):
+        if r.get("targetPrice"):
+            add(r["code"], "kn", [r["reportDate"], r.get("firm"), r.get("type"), round(r["targetPrice"] * 1000),
+                                  round(r["reportPrice"] * 1000) if r.get("reportPrice") else None], 6)
+    since = (date.fromisoformat(today) - timedelta(days=90)).isoformat()
+    soon = (date.fromisoformat(today) - timedelta(days=7)).isoformat()
+    later = (date.fromisoformat(today) + timedelta(days=150)).isoformat()
+    for e in sorted(events, key=lambda e: e.get("effectiveDate") or "", reverse=True):
+        d = e.get("effectiveDate") or ""
+        row = [d, e.get("type"), e.get("typeDesc"), (e.get("note") or "")[:200]]
+        if e.get("type") in RIGHTS and soon <= d <= later:
+            add(e.get("code"), "sk", row, 4)
+        elif e.get("type") in ALERTS and since <= d <= later:
+            add(e.get("code"), "cb", row, 2)
+    for n in news_rows:  # đã sắp mới nhất trước
+        url = n.get("newsUrl") or ""
+        if n.get("newsSource") not in OFFICIAL or n.get("newsType") in ("etf", "bond") or not url.startswith("http"):
+            continue
+        for code in (n.get("tagCodes") or "").split(","):
+            title = re.sub(rf"^\s*{re.escape(code)}\s*:\s*", "", " ".join((n.get("newsTitle") or "").split()))
+            add(code, "tb", [n["newsDate"], n.get("newsType"), title[:220], url, n.get("newsSource")], 4)
+    return out
+
+
+def per_stock():
+    """Số liệu theo từng mã, ghi ra ma.js. Trang tự lọc theo mã người xem nhập, nên danh mục không lên GitHub."""
+    today = datetime.now(VN).date()
+    ago = lambda days: (today - timedelta(days=days)).isoformat()
+    dates = [r["date"] for r in get_json(VND + "vnmarket_prices?q=code:VNINDEX&size=40&sort=date:desc")["data"]]
+    price = lambda d: get_json(VND + f"stock_prices?q=date:{d}~type:STOCK&size=3000&fields=code,close,adClose")["data"]
+    prices = [price(d) for d in pick_sessions(dates)]
+    if min(len(p) for p in prices) < 300:
+        raise ValueError("thiếu giá của một phiên")
+    foreign = [get_json(VND + f"foreigns?q=type:STOCK~tradingDate:{d}&size=3000")["data"] for d in dates[:5]]
+    recs = get_json(VND + f"recommendations?q=reportDate:gte:{ago(120)}&size=5000&sort=reportDate:desc")["data"]
+    events = get_json(VND + f"events?q=locale:VN~disclosureDate:gte:{ago(150)}&size=10000&sort=disclosureDate:desc")["data"]
+    news_rows = get_json(VND + f"news?q=newsDate:gte:{ago(14)}~locale:VN&size=6000&sort=newsDate:desc"
+                         "&fields=tagCodes,newsTitle,newsDate,newsSource,newsType,newsUrl")["data"]
+    stocks = build_stocks(prices, foreign, recs, events, news_rows, today.isoformat())
+    MA_OUT.write_text("window.MA=" + json.dumps({"ngay": dates[0], "ds": stocks}, ensure_ascii=False,
+                                                separators=(",", ":")) + ";\n", encoding="utf-8")
+    print(f"     ma.js: {len(stocks)} mã, {len(recs)} khuyến nghị, {len(events)} sự kiện, {len(news_rows)} tin")
+    return {"gia": len(stocks), "ngay": dates[0], "nguon": "VNDIRECT, HOSE, HNX"}
 
 
 def usd_vcb():
@@ -320,7 +393,7 @@ def main():
         "usdvnd": lambda: yahoo("VND=X"),
         "btc": lambda: crypto("bitcoin", "BTC-USD"), "eth": lambda: crypto("ethereum", "ETH-USD"), "tongCrypto": crypto_total,
         "fed": fed_rate, "cpiMy": us_cpi, "gdpMy": us_gdp,
-        "vnindex": vnindex, "khoiNgoai": vn_foreign, "nganh": vn_sectors, "coPhieu": vn_stocks, "usdVCB": usd_vcb,
+        "vnindex": vnindex, "khoiNgoai": vn_foreign, "nganh": vn_sectors, "maCoPhieu": per_stock, "usdVCB": usd_vcb,
         "tin": lambda: news(now),
     }
     out_file = OUT

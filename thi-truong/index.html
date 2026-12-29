@@ -36,6 +36,14 @@ summary: "Vĩ mô, chứng khoán Việt Nam và Mỹ, hàng hóa, crypto. Cập
 #dau-tu svg{display:block;width:100%;height:56px}
 #dau-tu polyline{stroke:var(--link)}
 #dau-tu [hidden]{display:none!important}
+#dau-tu h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.04em;border-bottom:1.5px solid var(--accent);padding-bottom:5px;margin:8px 0 10px}
+#dau-tu h2.sec::before{content:"";display:inline-block;width:8px;height:8px;background:var(--accent);margin-right:7px}
+#dau-tu h3{font-size:13px;margin:0 0 4px}#dau-tu h3.sub{margin:14px 0 6px}
+#dau-tu table.dt{background:var(--surface);font-size:13px}
+#dau-tu table.dt thead th{background:var(--text);color:var(--surface);text-transform:uppercase;font-size:11px}
+#dau-tu .row>.card.opp{border-top:3px solid var(--up);flex:1 1 320px}#dau-tu .row>.card.risk{border-top:3px solid var(--down);flex:1 1 320px}
+#dau-tu .opp h3{color:var(--up)}#dau-tu .risk h3{color:var(--down)}
+#dau-tu .chip{display:inline-block;background:var(--border);border-radius:3px;font-weight:800;font-size:11px;padding:1px 6px;margin:0 4px 2px 0}
 </style>
 <div id="dau-tu">
 <div class="head"><h1>Bản tin đầu tư</h1><div class="small" id="capnhat"></div></div>
@@ -46,6 +54,7 @@ summary: "Vĩ mô, chứng khoán Việt Nam và Mỹ, hàng hóa, crypto. Cập
 </div>
 <noscript><p>Trang này cần bật JavaScript.</p></noscript>
 <script src="{{ '/thi-truong/data.js' | relative_url }}"></script>
+<script src="{{ '/thi-truong/ma.js' | relative_url }}"></script>
 {% raw %}
 <script>
 "use strict";
@@ -186,30 +195,125 @@ function week() {
   const f = so('khoiNgoai');
   return lines + `<div>Khối ngoại 5 phiên: ${f ? chg(f.p5,' tỷ') : NONE}</div>`;
 }
-function watch() {
-  const all = so('coPhieu'), tin = so('tin');
-  if (!me.ma.length) return '<div class="mut">Chưa có mã nào. Thêm mã ở ô bên dưới.</div>';
-  return table(['Mã','Giá (nghìn đ)','Phiên','Vùng mua','Tin liên quan',''], me.ma.map((m, i) => {
-    const q = all && all.ds[m.ma];
-    const rel = tin ? tin.ds.filter(n => new RegExp(`(^|[^A-Za-zÀ-ỹ0-9])${m.ma}([^A-Za-zÀ-ỹ0-9]|$)`).test(n.tieuDe)).slice(0,3) : [];
-    const buy = m.vung ? `≤ ${num(m.vung)}${q && q[0] <= m.vung ? ' <b class="up">đang trong vùng</b>' : ''}` : '<span class="mut">chưa đặt</span>';
-    return [esc(m.ma), q ? num(q[0]) : NONE, q ? chg(q[1]) : '', buy, rel.map(n => `<div>${link(n.link, n.tieuDe)}</div>`).join('') || '<span class="mut">không có tiêu đề nào nhắc mã này</span>', `<button class="x" data-del="ma" data-i="${i}">Xóa</button>`];
-  }), 620) + (all ? `<div class="small">Giá đóng cửa ${day(all.ngay)} · ${esc(all.nguon)}</div>` : '');
+// ----- 4 mục về mã của tôi -----
+const MA = window.MA || {ngay:null, ds:{}};
+const signed = v => v == null ? NONE : `<span class="${v > 0 ? 'up' : v < 0 ? 'down' : 'mut'}">${v > 0 ? '+' : ''}${Number(v).toLocaleString('vi-VN', {minimumFractionDigits:2, maximumFractionDigits:2})}%</span>`;
+const full = s => s ? `${day(s)}/${String(s).slice(0,4)}` : '';
+const sec = (title, body) => `<div><h2 class="sec">${title}</h2>${body}</div>`;
+const chip = m => `<span class="chip">${esc(m)}</span>`;
+const dt = (head, rows, empty, min = 640) => `<div class="scroll"><table class="dt" style="min-width:${min}px"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${head.length}" class="mut">${empty}</td></tr>`}</tbody></table></div>`;
+
+const NGANH = {
+  thep:['HPG','HSG','NKG','TLH','SMC','TVN','VGS'],
+  dau:['GAS','PVD','PVS','BSR','PLX','OIL','PVT'],
+  bank:['VCB','BID','CTG','TCB','MBB','VPB','ACB','STB','HDB','VIB','TPB','SHB','MSB','OCB','LPB','EIB','SSB','NAB','BVB','ABB','VAB','KLB','PGB','NVB','BAB','SGB'],
+  ck:['SSI','VND','HCM','VCI','SHS','MBS','FTS','BSI','CTS','VIX','ORS','AGR','DSE'],
+  bds:['VHM','VIC','VRE','NVL','DXG','KDH','NLG','PDR','DIG','CEO','DXS','HDG','TCH'],
+  xk:['VHC','ANV','FMC','MPC','TNG','TCM','MSH','PTB','GIL'],
+};
+const inSector = (k, m) => NGANH[k].includes(m);
+const manual = k => { const x = D.tay[k]; return x && x.chu && x.hetHan >= today ? x : null; };
+// Cơ hội / rủi ro theo quy tắc cố định; mỗi dòng ghi nguồn và ngày của số liệu.
+function factorsOf(m) {
+  const d = MA.ds[m], out = [];
+  const add = (side, group, bold, more, source, date) => out.push({m, side, group, bold, more, source, date});
+  if (!d) return out;
+  const [price, , w1, m1] = d.q, p = v => num(Math.abs(v), 1);
+  if (d.nn) {
+    const [one, five] = d.nn, use = Math.abs(one) >= 10 ? [one,'phiên gần nhất'] : Math.abs(five) >= 30 ? [five,'trong 5 phiên'] : null;
+    if (use) add(use[0] > 0 ? 'opp' : 'risk', 'Dòng vốn', `Khối ngoại ${use[0] > 0 ? 'mua' : 'bán'} ròng ${num(Math.abs(use[0]),1)} tỷ ${use[1]}.`, '', 'VNDIRECT', MA.ngay);
+  }
+  if (m1 != null && Math.abs(m1) >= 10) add(m1 > 0 ? 'opp' : 'risk', 'Giá', `Giá ${m1 > 0 ? 'tăng' : 'giảm'} ${p(m1)}% trong 1 tháng.`, '', 'VNDIRECT', MA.ngay);
+  else if (w1 != null && w1 <= -5) add('risk', 'Giá', `Giá giảm ${p(w1)}% trong 1 tuần.`, '', 'VNDIRECT', MA.ngay);
+  const latest = {};
+  (d.kn || []).forEach(r => { if (!latest[r[1]]) latest[r[1]] = r; });
+  const targets = Object.values(latest).map(r => r[3]);
+  if (targets.length) {
+    const avg = targets.reduce((a, b) => a + b, 0) / targets.length, gap = (avg / price - 1) * 100;
+    if (gap >= 20 || gap < 0) add(gap < 0 ? 'risk' : 'opp', 'Định giá', `Giá mục tiêu trung bình ${num(avg,0)} đ, ${gap < 0 ? 'thấp' : 'cao'} hơn giá hiện tại ${p(gap)}%.`,
+      `Từ ${targets.length} công ty chứng khoán trong 120 ngày; có thể chưa điều chỉnh theo cổ tức.`, 'VNDIRECT tổng hợp', MA.ngay);
+  }
+  (d.cb || []).forEach(c => add('risk', 'Cảnh báo của sở', `${c[2]}.`, c[3], 'VNDIRECT', c[0]));
+  const macro = (cond, side, bold, more, source, date) => cond && add(side, 'Vĩ mô', bold, more, source, date);
+  const fed = so('fed'), dxy = so('dxy'), brent = so('dau'), hrc = so('thep'), fx = so('usdvnd'), vni = so('vnindex');
+  macro(fed && dxy && fed.m3 > 0 && dxy.m1 > 0, 'risk', 'Fed tăng lãi suất và USD mạnh lên.', 'Có thể gây sức ép lên tỷ giá và vốn ngoại.', 'FRED, Yahoo Finance', dxy?.ngay);
+  macro(fed && dxy && fed.m3 < 0 && dxy.m1 < 0, 'opp', 'Fed giảm lãi suất và USD yếu đi.', 'Có thể giảm sức ép lên tỷ giá và vốn ngoại.', 'FRED, Yahoo Finance', dxy?.ngay);
+  if (inSector('thep', m)) {
+    const x = manual('dauTuCong');
+    macro(x && x.chu.startsWith('+'), 'opp', `Đầu tư công ${x?.ky}: ${x?.chu}.`, 'Có lợi cho nhu cầu thép.', x?.nguon, null);
+    macro(hrc && Math.abs(hrc.m1) >= 3, hrc?.m1 > 0 ? 'opp' : 'risk', `Giá thép HRC Mỹ ${hrc?.m1 > 0 ? 'tăng' : 'giảm'} ${p(hrc?.m1 || 0)}% trong 1 tháng.`, 'Giá tại Mỹ, chỉ để tham khảo xu hướng.', 'Yahoo Finance', hrc?.ngay);
+  }
+  if (inSector('dau', m)) macro(brent && Math.abs(brent.m1) >= 5, brent?.m1 > 0 ? 'opp' : 'risk', `Dầu Brent ${brent?.m1 > 0 ? 'tăng' : 'giảm'} ${p(brent?.m1 || 0)}% trong 1 tháng.`, '', 'Yahoo Finance', brent?.ngay);
+  if (inSector('bank', m)) { const x = manual('tinDung'); macro(x, 'opp', `Tín dụng tăng ${x?.chu} so với cuối năm trước.`, 'Hỗ trợ thu nhập lãi; cần theo dõi nợ xấu.', x?.nguon, null); }
+  if (inSector('ck', m)) macro(vni && Math.abs(vni.m1) >= 3, vni?.m1 > 0 ? 'opp' : 'risk', `VN-Index ${vni?.m1 > 0 ? 'tăng' : 'giảm'} ${p(vni?.m1 || 0)}% trong 1 tháng.`, 'Ảnh hưởng tới môi giới, cho vay ký quỹ và tự doanh.', 'VNDIRECT', vni?.ngay);
+  if (inSector('bds', m)) { const x = manual('lienNganHang'); macro(x && x.huong === 'tang', 'risk', `Lãi suất liên ngân hàng đang tăng (${x?.chu}).`, 'Vốn đắt hơn là bất lợi cho bất động sản.', x?.nguon, null); }
+  if (inSector('xk', m)) macro(fx && fx.m1 >= 0.5, 'opp', `USD/VND tăng ${p(fx?.m1 || 0)}% trong 1 tháng.`, 'Có lợi cho doanh nghiệp xuất khẩu.', 'Yahoo Finance', fx?.ngay);
+  return out;
+}
+function factorBoxes() {
+  const all = me.ma.flatMap(x => factorsOf(x.ma));
+  const box = (side, title) => {
+    const groups = new Map();
+    all.filter(f => f.side === side).forEach(f => { const k = f.bold + f.more + f.group; if (!groups.has(k)) groups.set(k, {...f, ms:[]}); groups.get(k).ms.push(f.m); });
+    return `<div class="card ${side}"><h3>${title}</h3>${[...groups.values()].map(f => `<div class="news">${f.ms.map(chip).join('')}<div class="small">${esc(f.group)}</div><b>${esc(f.bold)}</b> ${esc(f.more)}<div class="small">${esc(f.source)}${f.date ? ' · ' + full(f.date) : ''}</div></div>`).join('') || '<div class="mut">Chưa có yếu tố nào vượt ngưỡng.</div>'}</div>`;
+  };
+  return `<div class="row">${box('opp','CƠ HỘI')}${box('risk','RỦI RO')}</div>`;
+}
+const KN = {BUY:'MUA', ADD:'TĂNG TỶ TRỌNG', HOLD:'NẮM GIỮ', SELL:'BÁN', REDUCE:'GIẢM TỶ TRỌNG', OUTPERFORM:'KHẢ QUAN', 'UNDER-PERFORM':'KÉM KHẢ QUAN', UNDERPERFORM:'KÉM KHẢ QUAN'};
+function reports() {
+  const rows = me.ma.flatMap(x => { const d = MA.ds[x.ma]; if (!d) return []; const seen = new Set();
+    return (d.kn || []).filter(r => !seen.has(r[1]) && seen.add(r[1])).slice(0,3).map(r => ({m:x.ma, r, price:d.q[0]})); })
+    .sort((a, b) => b.r[0].localeCompare(a.r[0]));
+  return dt(['Ngày','CTCK','Mã','Khuyến nghị','Giá mục tiêu','So với giá hiện tại'], rows.map(({m, r, price}) => [full(r[0]), esc(r[1]), `<b>${esc(m)}</b>`,
+    esc(KN[r[2]] || r[2]), num(r[3],0), signed(Math.round((r[3]/price - 1)*10000)/100)]), 'Không có báo cáo nào trong 120 ngày cho các mã này.')
+    + '<div class="small">Nguồn: VNDIRECT tổng hợp từ Bloomberg. Khuyến nghị và giá mục tiêu là của công ty chứng khoán, có thể chưa điều chỉnh theo cổ tức.</div>';
+}
+const WHY = {
+  DIVIDEND:'Giá điều chỉnh vào ngày không hưởng quyền; mua trước ngày đó mới được cổ tức.', STOCKDIV:'Số cổ phiếu tăng, giá điều chỉnh giảm tương ứng.',
+  KINDDIV:'Số cổ phiếu tăng, giá điều chỉnh giảm tương ứng.', ISSUE:'Có thể pha loãng: xem giá phát hành và mục đích dùng vốn.',
+  MEETING:'Kế hoạch lãi, cổ tức, phát hành được quyết ở đại hội.', meetingRight:'Chốt danh sách dự đại hội cổ đông.', POLL:'Cổ đông được lấy ý kiến: xem nội dung.', ADPAYDATE:'Ngày trả cổ tức thay đổi.',
+  investor_trans_register:'Đăng ký giao dịch, chưa phải kết quả.', investor_transaction:'Người nội bộ hoặc cổ đông lớn đã giao dịch.',
+  financialstatement:'Chấm lại doanh nghiệp theo số mới.', dividend:'Liên quan cổ tức.', issue:'Liên quan phát hành thêm: xem khả năng pha loãng.',
+  personnel:'Thay đổi nhân sự quản lý.', resolutions:'Quyết định mới của hội đồng quản trị.', meeting:'Liên quan đại hội cổ đông.', legal:'Thủ tục, pháp lý.', auditor:'Đơn vị kiểm toán.',
+};
+function companyNews() {
+  const codes = me.ma.map(x => x.ma).filter(m => MA.ds[m]);
+  const merged = new Map();
+  codes.forEach(m => (MA.ds[m].sk || []).forEach(e => { const k = e[0] + e[1] + e[3]; if (!merged.has(k)) merged.set(k, {e, ms:[]}); merged.get(k).ms.push(m); }));
+  const events = [...merged.values()].sort((a, b) => a.e[0].localeCompare(b.e[0]))
+    .map(({e, ms}) => [`${full(e[0])}${e[0] >= today ? ' <b class="up">sắp tới</b>' : ''}`, ms.map(chip).join(''), `${esc(e[2])}<div class="small">${esc(e[3])}</div>`, esc(WHY[e[1]] || '')]);
+  const filings = codes.flatMap(m => (MA.ds[m].tb || []).map(t => ({m, t}))).sort((a, b) => b.t[0].localeCompare(a.t[0]))
+    .map(({m, t}) => [full(t[0]), chip(m), `${link(t[3], t[2])}<div class="small">Công bố trên ${esc(t[4])}</div>`, esc(WHY[t[1]] || '')]);
+  return dt(['Ngày hưởng quyền / sự kiện','Mã','Sự kiện','Vì sao cần theo dõi'], events, 'Không có quyền hay đại hội nào gần đây.') +
+    '<h3 class="sub">Công bố thông tin trong 14 ngày</h3>' +
+    dt(['Ngày','Mã','Công bố','Vì sao cần theo dõi'], filings, 'Không có công bố nào.') +
+    '<div class="small">Sự kiện: VNDIRECT. Công bố thông tin: HOSE, HNX, UPCoM.</div>';
+}
+function prices() {
+  return dt(['Mã','Giá (đ)','1 phiên','1 tuần','1 tháng','Nguồn, ngày',''], me.ma.map((x, i) => {
+    const d = MA.ds[x.ma], buy = x.vung ? `<div class="small">Vùng mua ≤ ${num(x.vung)}${d && d.q[0] <= x.vung * 1000 ? ' <b class="up">đang trong vùng</b>' : ''}</div>` : '';
+    return [`<b>${esc(x.ma)}</b>${buy}`, d ? num(d.q[0],0) : NONE, signed(d?.q[1]), signed(d?.q[2]), signed(d?.q[3]),
+      d ? `<span class="small">VNDIRECT · ${full(MA.ngay)}</span>` : '', `<button class="x" data-del="ma" data-i="${i}" aria-label="Xóa ${esc(x.ma)}">Xóa</button>`];
+  }), 'Chưa có mã nào. Nhập mã ở ô bên dưới.')
+  + `<form id="fma" class="form" style="margin-top:10px"><input class="long" name="ma" placeholder="Nhập mã, có thể nhiều mã: HPG FPT CTG" required><input name="vung" type="number" step="0.01" min="0" placeholder="Vùng mua (nghìn đ, nếu có)"><button>Thêm mã</button></form>
+  <div class="small">% đã điều chỉnh cổ tức và chia tách. Mã, vùng mua và nhật ký chỉ lưu trên trình duyệt này, không đưa lên GitHub.</div>`;
 }
 function tab5() {
   const c = CONCEPTS[Math.floor(Date.parse(today) / 864e5) % CONCEPTS.length];
   const events = D.lich.filter(e => e.ngay >= today).slice(0,6).map(e => `<div>${day(e.ngay)}: ${link(e.nguon, e.ten)}</div>`).join('') || NONE;
-  return card('Mã theo dõi', watch() + `<form id="fma" class="form" style="margin-top:10px"><input name="ma" placeholder="Mã, ví dụ CTG" required pattern="[A-Za-z0-9]{3}" maxlength="3"><input name="vung" type="number" step="0.01" min="0" placeholder="Vùng mua (nghìn đ)"><button>Thêm mã</button></form><div class="small">Mã, vùng mua và nhật ký chỉ lưu trên trình duyệt này, không đưa lên GitHub.</div>`)
+  return sec('1. Giá và biến động', prices()) + sec('2. Yếu tố đang ảnh hưởng', factorBoxes())
+  + sec('3. Báo cáo công ty chứng khoán về mã đang cầm', reports()) + sec('4. Sự kiện và tin doanh nghiệp', companyNews())
   + `<div class="grid wide">${card('Lịch sắp tới', events)}${card('Khái niệm hôm nay: ' + esc(c[0]), esc(c[1]))}${card('1 tuần qua', week())}</div>`
   + card('Nhật ký', `<form id="fnk" class="form"><input class="long" name="t" placeholder="Hôm nay tôi học được gì? Mua hoặc bán thì ghi: lý do, giá, điều gì chứng minh mình sai" required><button>Lưu</button><button type="button" id="xuat">Tải bản sao lưu</button></form>`
     + me.nhatKy.map((n, i) => `<div class="news"><span class="small">${day(n.ngay)}</span> ${esc(n.t)} <button class="x" data-del="nhatKy" data-i="${i}">Xóa</button></div>`).join(''))
-  + card('Tin mới trong 36 giờ', `<details><summary>Mở danh sách</summary><div style="font-size:14px;color:var(--ink)">${so('tin') ? so('tin').ds.slice(0,60).map(n => newsItem(n, false)).join('') : NONE}</div></details>`);
+  + card('Tin mới trong 36 giờ', `<details><summary>Mở danh sách</summary><div style="font-size:14px;color:var(--text)">${so('tin') ? so('tin').ds.slice(0,60).map(n => newsItem(n, false)).join('') : NONE}</div></details>`);
 }
 
 function renderMine() {
   $('t5').innerHTML = tab5();
-  $('fma').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), ma = f.get('ma').toUpperCase();
-    me.ma = me.ma.filter(x => x.ma !== ma).concat({ma, vung: parseFloat(f.get('vung')) || null}); save(); renderMine(); };
+  $('fma').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), codes = [...new Set(f.get('ma').toUpperCase().split(/[^A-Z0-9]+/).filter(c => /^[A-Z0-9]{3}$/.test(c)))], vung = codes.length === 1 ? parseFloat(f.get('vung')) || null : null;
+    if (!codes.length) return alert('Mã cổ phiếu gồm 3 ký tự, ví dụ HPG.');
+    codes.forEach(ma => { const old = me.ma.find(x => x.ma === ma); if (old) old.vung = vung ?? old.vung; else me.ma.push({ma, vung}); }); save(); renderMine(); };
   $('fnk').onsubmit = e => { e.preventDefault(); me.nhatKy.unshift({ngay: today, t: new FormData(e.target).get('t')}); save(); renderMine(); };
   $('xuat').onclick = () => { const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(me, null, 1)], {type:'application/json'})); a.download = `nhat-ky-${today}.json`; a.click(); };

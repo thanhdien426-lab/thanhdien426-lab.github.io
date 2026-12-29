@@ -36,5 +36,21 @@ class T(unittest.TestCase):
         self.assertEqual(scores, sorted(scores, reverse=True))
 
 
+class M(unittest.TestCase):
+    def test_sessions(self):
+        d = ["2026-12-29", "2026-12-28", "2026-12-22", "2026-12-21", "2026-11-27"]
+        self.assertEqual(f.pick_sessions(d), ("2026-12-29", "2026-12-28", "2026-12-22", "2026-11-27"))
+
+    def test_build(self):
+        p = [[{"code": "AAA", "close": v, "adClose": v}] for v in (11, 10, 10, 22)]
+        n = [{"tagCodes": "AAA", "newsTitle": "AAA: Tin", "newsDate": "2026-12-29", "newsSource": s,
+              "newsType": "legal", "newsUrl": "https://x.vn"} for s in ("HOSE", "BLOG")]
+        e = [{"code": "AAA", "type": t, "effectiveDate": "2026-12-30"} for t in ("DIVIDEND", "control", "LISTED")]
+        r = f.build_stocks(p, [[{"code": "AAA", "netVal": 2e9}], [{"code": "AAA", "netVal": -5e9}]], [], e, n, "2026-12-29")["AAA"]
+        self.assertEqual(r["q"], [11000, 10.0, 10.0, -50.0])
+        self.assertEqual(r["nn"], [2.0, -3.0])
+        self.assertEqual((len(r["sk"]), len(r["cb"]), len(r["tb"]), r["tb"][0][2]), (1, 1, 1, "Tin"))
+
+
 if __name__ == "__main__":
     unittest.main()
