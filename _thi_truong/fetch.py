@@ -215,7 +215,7 @@ def build_stocks(prices, foreign, recs, events, news_rows, today):
             add(r["code"], "kn", [r["reportDate"], r.get("firm"), r.get("type"), round(r["targetPrice"] * 1000),
                                   round(r["reportPrice"] * 1000) if r.get("reportPrice") else None], 6)
     since = (date.fromisoformat(today) - timedelta(days=90)).isoformat()
-    soon = (date.fromisoformat(today) - timedelta(days=7)).isoformat()
+    soon = (date.fromisoformat(today) - timedelta(days=30)).isoformat()
     later = (date.fromisoformat(today) + timedelta(days=150)).isoformat()
     for e in sorted(events, key=lambda e: e.get("effectiveDate") or "", reverse=True):
         d = e.get("effectiveDate") or ""
