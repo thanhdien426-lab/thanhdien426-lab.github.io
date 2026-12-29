@@ -37,6 +37,18 @@ class T(unittest.TestCase):
 
 
 class M(unittest.TestCase):
+    def test_movers(self):
+        days = [{"AAA": 30e9, "BBB": 10e9}] + [{"AAA": 10e9, "BBB": 10e9}] * 19
+        self.assertEqual(f.unusual(days, {"AAA": -5})[0], ["AAA", -5, 30.0, 3.0])
+        t = f.top_net([{"code": "AAA", "netVal": 2e9}, {"code": "BBB", "netVal": -3e9}])
+        self.assertEqual((t["mua"], t["ban"], t["tong"]), ([["AAA", 2.0]], [["BBB", 3.0]], -1.0))
+
+    def test_funds(self):
+        s = f.roll_funds({}, {"Q": ("2026-11", {"AAA": 100000})})
+        self.assertEqual(f.fund_table(s, {"AAA": 20000})["ds"], [["AAA", 1, 2]])
+        f.roll_funds(s, {"Q": ("2026-12", {"AAA": 200000})})
+        self.assertEqual(f.fund_table(s, {"AAA": 20000})["ds"], [["AAA", 2, 1]])
+
     def test_sessions(self):
         d = ["2026-12-29", "2026-12-28", "2026-12-22", "2026-12-21", "2026-11-27"]
         self.assertEqual(f.pick_sessions(d), ("2026-12-29", "2026-12-28", "2026-12-22", "2026-11-27"))

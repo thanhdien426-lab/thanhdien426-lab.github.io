@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 OUT = HERE.parent / "thi-truong" / "data.js"  # thư mục được xuất bản lên web
 MA_OUT = HERE.parent / "thi-truong" / "ma.js"
+FUND_STATE = HERE / "quy.json"
 VN = timezone(timedelta(hours=7))
 BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
 VND = "https://api-finfo.vndirect.com.vn/v4/"
@@ -241,6 +242,112 @@ def build_stocks(prices, foreign, recs, events, news_rows, today):
     return out
 
 
+def unusual(days, pct_today, n=6):
+    """days: {mã: giá trị khớp lệnh} của 20 phiên, mới nhất trước. Trong 40 mã HOSE thanh khoản nhất,
+    lấy mã có giá trị hôm nay cao nhất so với trung bình 19 phiên trước."""
+    rows = []
+    for code, v in sorted(days[0].items(), key=lambda x: -x[1])[:40]:
+        past = [d[code] for d in days[1:] if d.get(code)]
+        if len(past) >= 10:
+            avg = sum(past) / len(past)
+            rows.append([code, round(pct_today.get(code, 0), 2), round(v / 1e9, 1), round(v / avg, 1)])
+    return sorted(rows, key=lambda r: -r[3])[:n]
+
+
+def top_net(rows, n=5):
+    """rows: [{code, netVal}] -> mua ròng và bán ròng lớn nhất, đơn vị tỷ đồng."""
+    vals = [(r["code"], r["netVal"] / 1e9) for r in rows if r.get("netVal") and len(r["code"]) == 3]
+    buy = sorted((x for x in vals if x[1] > 0), key=lambda x: -x[1])[:n]
+    sell = sorted((x for x in vals if x[1] < 0), key=lambda x: x[1])[:n]
+    return {"mua": [[c, round(v, 1)] for c, v in buy], "ban": [[c, round(-v, 1)] for c, v in sell],
+            "tong": round(sum(v for _, v in vals), 1)}
+
+
+def movers(dates, foreign_today):
+    price = lambda d: get_json(VND + f"stock_prices?q=date:{d}~type:STOCK~floor:HOSE&size=1000&fields=code,nmValue,pctChange")["data"]
+    with ThreadPoolExecutor(5) as ex:
+        sessions = list(ex.map(price, dates[:20]))
+    days = [{r["code"]: r["nmValue"] for r in s} for s in sessions]
+    prop = get_json(VND + f"proprietary_trading?q=date:{dates[0]}~type:STOCK~floor:HOSE&size=1000")["data"]
+    return {"dot": unusual(days, {r["code"]: r["pctChange"] for r in sessions[0]}),
+            "ngoai": top_net([r for r in foreign_today if r.get("floor") == "HOSE"]),
+            "tuDoanh": top_net(prop) if prop else None}
+
+
+def roll_funds(state, current):
+    """Giữ kỳ hiện tại và kỳ trước của từng quỹ. current: {quỹ: (kỳ 'YYYY-MM', {mã: số cổ phiếu})}."""
+    for fund, (ky, holds) in current.items():
+        old = state.get(fund)
+        if not old:
+            state[fund] = {"ky": ky, "nay": holds}
+        elif ky > old["ky"]:
+            state[fund] = {"ky": ky, "nay": holds, "kyTruoc": old["ky"], "truoc": old["nay"]}
+        elif ky == old["ky"]:
+            old["nay"] = holds
+    return state
+
+
+def fund_table(state, prices, n=6):
+    """Có hai kỳ: ước tính mua/bán ròng = chênh số cổ phiếu x giá hiện tại. Chưa có: mã nhiều quỹ nắm nhất."""
+    latest = max(s["ky"] for s in state.values())
+    cur = {f: s for f, s in state.items() if s["ky"] == latest}
+    both = {f: s for f, s in cur.items() if s.get("truoc")}
+    if len(both) * 2 >= len(cur):
+        net = {}
+        for s in both.values():
+            for code in set(s["nay"]) & set(s["truoc"]):  # mã vào/ra top 10 thì không đo được
+                diff = s["nay"][code] - s["truoc"][code]
+                if diff and code in prices:
+                    v = net.setdefault(code, [0, 0, 0])
+                    v[0] += diff * prices[code] / 1e9
+                    v[1 if diff > 0 else 2] += 1
+        rows = [[c, round(v[0]), v[1] if v[0] > 0 else v[2]] for c, v in net.items() if round(v[0])]
+        rows.sort(key=lambda r: -r[1])
+        return {"kieu": "rong", "ds": rows[:3] + [r for r in rows[-3:] if r[1] < 0], "ky": latest, "soQuy": len(both)}
+    held = {}
+    for s in cur.values():
+        for code, vol in s["nay"].items():
+            h = held.setdefault(code, [0, 0])
+            h[0] += 1
+            h[1] += vol * prices.get(code, 0) / 1e9
+    rows = sorted(([c, h[0], round(h[1])] for c, h in held.items()), key=lambda r: (-r[1], -r[2]))
+    return {"kieu": "nam", "ds": rows[:n], "ky": latest, "soQuy": len(cur)}
+
+
+def funds():
+    body = {"types": ["NEW_FUND", "TRADING_FUND"], "issuerIds": [], "sortOrder": "DESC", "sortField": "navTo6Months",
+            "page": 1, "pageSize": 200, "isIpo": False, "fundAssetTypes": ["STOCK", "BALANCED"],
+            "bondRemainPeriods": [], "searchField": ""}
+    req = urllib.request.Request("https://api.fmarket.vn/res/products/filter", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", "User-Agent": BROWSER})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        ids = [x["id"] for x in json.load(r)["data"]["rows"]]
+
+    def one(i):
+        d = get_json(f"https://api.fmarket.vn/res/products/{i}")["data"]
+        tops = [h for h in d.get("productTopHoldingList") or [] if h.get("type") == "STOCK" and h.get("volume")]
+        if not tops:
+            return None
+        # Bản cập nhật đầu tháng là báo cáo của tháng trước.
+        upd = datetime.fromtimestamp(max(h["updateAt"] for h in tops) / 1000, VN).date()
+        ky = (upd.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        return d["shortName"], (ky, {h["stockCode"]: h["volume"] for h in tops}), {h["stockCode"]: h["price"] * 1000 for h in tops}
+
+    with ThreadPoolExecutor(5) as ex:
+        got = [x for x in ex.map(one, ids) if x]
+    if len(got) < 10:
+        raise ValueError(f"chỉ đọc được danh mục của {len(got)} quỹ")
+    prices = {}
+    for _, _, p in got:
+        prices.update(p)
+    state = json.loads(FUND_STATE.read_text(encoding="utf-8")) if FUND_STATE.exists() else {}
+    roll_funds(state, {name: cur for name, cur, _ in got})
+    FUND_STATE.write_text(json.dumps(state, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
+    out = fund_table(state, prices)
+    out.update(gia=out["soQuy"], ngay=out["ky"], nguon="Fmarket")
+    return out
+
+
 def per_stock():
     """Số liệu theo từng mã, ghi ra ma.js. Trang tự lọc theo mã người xem nhập, nên danh mục không lên GitHub."""
     today = datetime.now(VN).date()
@@ -256,7 +363,7 @@ def per_stock():
     news_rows = get_json(VND + f"news?q=newsDate:gte:{ago(14)}~locale:VN&size=6000&sort=newsDate:desc"
                          "&fields=tagCodes,newsTitle,newsDate,newsSource,newsType,newsUrl")["data"]
     stocks = build_stocks(prices, foreign, recs, events, news_rows, today.isoformat())
-    MA_OUT.write_text("window.MA=" + json.dumps({"ngay": dates[0], "ds": stocks}, ensure_ascii=False,
+    MA_OUT.write_text("window.MA=" + json.dumps({"ngay": dates[0], "ds": stocks, "bd": movers(dates, foreign[0])}, ensure_ascii=False,
                                                 separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"     ma.js: {len(stocks)} mã, {len(recs)} khuyến nghị, {len(events)} sự kiện, {len(news_rows)} tin")
     return {"gia": len(stocks), "ngay": dates[0], "nguon": "VNDIRECT, HOSE, HNX"}
@@ -401,7 +508,7 @@ def main():
         "btc": lambda: crypto("bitcoin", "BTC-USD"), "eth": lambda: crypto("ethereum", "ETH-USD"), "tongCrypto": crypto_total,
         "fed": fed_rate, "cpiMy": us_cpi, "gdpMy": us_gdp,
         "vnindex": vnindex, "khoiNgoai": vn_foreign, "nganh": vn_sectors, "vn30": vn30, "hangseng": lambda: yahoo("^HSI"), "shanghai": lambda: yahoo("000001.SS"), "kospi": lambda: yahoo("^KS11"),
-        "maCoPhieu": per_stock, "usdVCB": usd_vcb,
+        "maCoPhieu": per_stock, "quy": funds, "usdVCB": usd_vcb,
         "tin": lambda: news(now),
     }
     out_file = OUT

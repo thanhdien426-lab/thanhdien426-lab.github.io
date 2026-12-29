@@ -44,6 +44,14 @@ summary: "Vĩ mô, chứng khoán Việt Nam và Mỹ, hàng hóa, crypto. Cập
 #dau-tu .row>.card.opp{border-top:3px solid var(--up);flex:1 1 320px}#dau-tu .row>.card.risk{border-top:3px solid var(--down);flex:1 1 320px}
 #dau-tu .opp h3{color:var(--up)}#dau-tu .risk h3{color:var(--down)}
 #dau-tu .chip{display:inline-block;background:var(--border);border-radius:3px;font-weight:800;font-size:11px;padding:1px 6px;margin:0 4px 2px 0}
+#dau-tu .row>.col{flex:1 1 320px;display:flex;flex-direction:column;gap:14px;min-width:0}
+#dau-tu .grid.movers{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+#dau-tu .movers .card{padding:12px}
+#dau-tu table.mini{font-size:13px}#dau-tu table.mini th,#dau-tu table.mini td{padding:4px 4px;white-space:nowrap}
+#dau-tu table.mini th:not(:first-child),#dau-tu table.mini td:not(:first-child){text-align:right}
+#dau-tu .bar{display:grid;grid-template-columns:38px 1fr 46px;align-items:center;gap:6px;font-size:13px}
+#dau-tu .bar span{height:8px}#dau-tu .bar i{display:block;height:8px;background:var(--up)}#dau-tu .bar i.down{background:var(--down)}
+#dau-tu .bar em{font-style:normal;text-align:right}
 </style>
 <div id="dau-tu">
 <div class="head"><h1>Bản tin đầu tư</h1><div class="small" id="capnhat"></div></div>
@@ -156,9 +164,30 @@ function tab3() {
     return `<div><b>${esc(x.ten)} ${esc(x.chu)}</b>${x.moc ? ` · ${esc(x.mocTen)} ${num(x.moc)}` : ''}${stale}<div class="small">${esc(x.nguon)} · ${esc(x.ky)} · nhập tay</div></div>`; }).join('');
   return `<div class="row">${card('Chỉ số · phiên gần nhất', table(['Chỉ số','Điểm','Phiên','1 tháng','Ngày'], us) + '<h3 class="sub">VN30 và châu Á</h3>' + table(['Chỉ số','Điểm','Phiên','1 tháng','Ngày'], asia))}
   ${card('Việt Nam · phiên gần nhất', table(['Chỉ tiêu','Giá trị'], vn) + (v ? `<div class="small">${day(v.ngay)} · ${esc(v.nguon)}</div>` + spark(v.chuoi1n, '1 năm') : ''))}</div>
-  <div class="row">${card('Ngành mạnh đến yếu', sectors)}${card('Định giá VN-Index', val)}</div>`;
+  <div class="row">${card('Ngành mạnh đến yếu', sectors)}<div class="col">${card('Định giá VN-Index', val)}<div>${movers()}</div></div></div>`;
 }
 
+// ----- Biến động đáng chú ý trong phiên -----
+function bars(d, side, cls, title) {
+  const list = d[side], top = Math.max(1, ...d.mua.map(r => r[1]), ...d.ban.map(r => r[1]));
+  return `<div class="small ${cls}"><b>${title}</b></div>` + (list.map(([m, v]) => `<div class="bar"><b>${esc(m)}</b><span><i class="${cls}" style="width:${(v / top * 100).toFixed(1)}%"></i></span><em>${num(v,1)}</em></div>`).join('') || '<div class="small">Không có.</div>');
+}
+function movers() {
+  const bd = (window.MA || {}).bd;
+  if (!bd) return card('Biến động đáng chú ý', NONE);
+  const small = (head, rows) => `<table class="mini"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const flow = (title, d, note) => card('', `<h3>${title}</h3>${d ? bars(d,'mua','up','MUA RÒNG') + bars(d,'ban','down','BÁN RÒNG') + `<div class="small">${note} Cả sàn ${d.tong >= 0 ? 'mua' : 'bán'} ròng ${num(Math.abs(d.tong),0)} tỷ.</div>` : NONE}`);
+  const q = so('quy');
+  const funds = !q ? NONE : q.kieu === 'rong'
+    ? small(['Mã','Ròng tỷ','Số quỹ'], q.ds.map(([m,v,n]) => [`<b>${esc(m)}</b>`, `<span class="${v > 0 ? 'up' : 'down'}">${v > 0 ? '+' : ''}${num(v,0)}</span>`, `${n} ${v > 0 ? 'mua thêm' : 'bán bớt'}`])) + `<div class="small">Ước tính từ chênh lệch số cổ phiếu trong 10 khoản lớn nhất của ${q.soQuy} quỹ mở, so với kỳ trước. Không phải giao dịch thực tế; cổ tức cổ phiếu có thể làm số lớn lên.</div>`
+    : small(['Mã','Số quỹ','Giá trị tỷ'], q.ds.map(([m,n,v]) => [`<b>${esc(m)}</b>`, n, num(v,0)])) + `<div class="small">Mã được nhiều quỹ nắm nhất, tính trong 10 khoản lớn nhất của ${q.soQuy} quỹ mở. Mua/bán ròng sẽ hiện khi có báo cáo kỳ sau. Nguồn: Fmarket.</div>`;
+  return `<h2 class="sec">Biến động đáng chú ý phiên ${day(MA.ngay)}</h2><div class="grid movers">`
+    + card('', `<h3>GIÁ VÀ THANH KHOẢN ĐỘT BIẾN</h3>${small(['Mã','Giá','GTGD tỷ','x TB'], bd.dot.map(([m,p,v,x]) => [`<b>${esc(m)}</b>`, signed(p), num(v,1), `<b>${num(x,1)}</b>`]))}<div class="small">x TB: giá trị khớp lệnh so với trung bình 19 phiên trước, trong 40 mã HOSE thanh khoản nhất. VNDIRECT.</div>`)
+    + flow('KHỐI NGOẠI (TỶ ĐỒNG)', bd.ngoai, 'HOSE. VNDIRECT.')
+    + flow('TỰ DOANH CTCK (TỶ ĐỒNG)', bd.tuDoanh, 'HOSE. VNDIRECT.')
+    + card('', `<h3>QUỸ ĐẦU TƯ${q ? ` (KỲ ${esc(q.ky.slice(5))}/${esc(q.ky.slice(0,4))})` : ''}</h3>${funds}`)
+    + '</div>';
+}
 // ----- Hàng hóa & crypto -----
 function tile(ten, k, unit, d = 2) {
   const x = so(k);
