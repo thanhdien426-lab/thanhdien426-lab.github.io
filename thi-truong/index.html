@@ -61,8 +61,8 @@ summary: "Vĩ mô, chứng khoán Việt Nam và Mỹ, hàng hóa, crypto. Cập
 <div id="t4" class="tab" hidden></div><div id="t5" class="tab" hidden></div>
 </div>
 <noscript><p>Trang này cần bật JavaScript.</p></noscript>
-<script src="{{ '/thi-truong/data.js' | relative_url }}"></script>
-<script src="{{ '/thi-truong/ma.js' | relative_url }}"></script>
+<script src="{{ '/thi-truong/data.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
+<script src="{{ '/thi-truong/ma.js' | relative_url }}?v={{ site.time | date: '%s' }}"></script>
 {% raw %}
 <script>
 "use strict";
