@@ -149,6 +149,13 @@ def vnindex():
     return out
 
 
+def vn30():
+    rows = get_json(VND + "vnmarket_prices?q=code:VN30&size=280&sort=date:desc")["data"]
+    out = summarize([(r["date"], r["close"]) for r in reversed(rows)], "VNDIRECT")
+    out["d1"] = round(rows[0]["pctChange"], 2)
+    return out
+
+
 def vn_foreign():
     rows = get_json(VND + "foreigns?q=code:STOCK_HOSE&size=20&sort=tradingDate:desc")["data"]
     net = [round(r["netVal"] / 1e9) for r in rows]
@@ -393,7 +400,8 @@ def main():
         "usdvnd": lambda: yahoo("VND=X"),
         "btc": lambda: crypto("bitcoin", "BTC-USD"), "eth": lambda: crypto("ethereum", "ETH-USD"), "tongCrypto": crypto_total,
         "fed": fed_rate, "cpiMy": us_cpi, "gdpMy": us_gdp,
-        "vnindex": vnindex, "khoiNgoai": vn_foreign, "nganh": vn_sectors, "maCoPhieu": per_stock, "usdVCB": usd_vcb,
+        "vnindex": vnindex, "khoiNgoai": vn_foreign, "nganh": vn_sectors, "vn30": vn30, "hangseng": lambda: yahoo("^HSI"), "shanghai": lambda: yahoo("000001.SS"), "kospi": lambda: yahoo("^KS11"),
+        "maCoPhieu": per_stock, "usdVCB": usd_vcb,
         "tin": lambda: news(now),
     }
     out_file = OUT

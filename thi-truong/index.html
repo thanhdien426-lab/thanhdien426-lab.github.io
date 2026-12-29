@@ -140,6 +140,7 @@ function tab2() {
 // ----- Chứng khoán -----
 function tab3() {
   const us = [['S&amp;P 500','sp500'],['Nasdaq','nasdaq'],['Dow Jones','dow'],['VIX (mức sợ hãi)','vix']].map(([t,k]) => { const x = so(k); return [t, x ? num(x.gia) : missing(k), x ? chg(x.d1) : '', x ? chg(x.m1) : '', x ? day(x.ngay) : '']; });
+  const asia = [['VN30','vn30'],['Hang Seng','hangseng'],['Shanghai','shanghai'],['KOSPI','kospi']].map(([t,k]) => { const x = so(k); return [t, x ? num(x.gia) : missing(k), x ? chg(x.d1) : '', x ? chg(x.m1) : '', x ? day(x.ngay) : '']; });
   const v = so('vnindex'), f = so('khoiNgoai'), s = so('nganh');
   const vn = [
     ['VN-Index', v ? `${num(v.gia)} ${chg(v.d1)}` : missing('vnindex')],
@@ -153,7 +154,7 @@ function tab3() {
     if (!x || !x.chu) return `<div>${k === 'pe' ? 'P/E' : 'P/B'}: ${NONE}</div>`;
     const stale = x.hetHan < today ? ' <b class="down">cần cập nhật</b>' : '';
     return `<div><b>${esc(x.ten)} ${esc(x.chu)}</b>${x.moc ? ` · ${esc(x.mocTen)} ${num(x.moc)}` : ''}${stale}<div class="small">${esc(x.nguon)} · ${esc(x.ky)} · nhập tay</div></div>`; }).join('');
-  return `<div class="row">${card('Mỹ · phiên gần nhất', table(['Chỉ số','Điểm','Phiên','1 tháng','Ngày'], us))}
+  return `<div class="row">${card('Chỉ số · phiên gần nhất', table(['Chỉ số','Điểm','Phiên','1 tháng','Ngày'], us) + '<h3 class="sub">VN30 và châu Á</h3>' + table(['Chỉ số','Điểm','Phiên','1 tháng','Ngày'], asia))}
   ${card('Việt Nam · phiên gần nhất', table(['Chỉ tiêu','Giá trị'], vn) + (v ? `<div class="small">${day(v.ngay)} · ${esc(v.nguon)}</div>` + spark(v.chuoi1n, '1 năm') : ''))}</div>
   <div class="row">${card('Ngành mạnh đến yếu', sectors)}${card('Định giá VN-Index', val)}</div>`;
 }
