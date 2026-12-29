@@ -1,0 +1,232 @@
+---
+layout: default
+title: Đầu tư
+summary: "Vĩ mô, chứng khoán Việt Nam và Mỹ, hàng hóa, crypto. Cập nhật mỗi sáng."
+---
+<style>
+/* Mọi luật đều nằm trong #dau-tu để không đụng tới giao diện chung của web; màu lấy theo web, có chế độ tối. */
+#dau-tu{--up:#0a7a44;--down:#c0262d;width:min(1180px,calc(100vw - 32px));position:relative;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:14px;font-size:15px;line-height:1.5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #dau-tu{--up:#4cc38a;--down:#ff7a6b}}
+:root[data-theme="dark"] #dau-tu{--up:#4cc38a;--down:#ff7a6b}
+#dau-tu a{text-decoration:none}#dau-tu a:hover{text-decoration:underline}
+#dau-tu h1{margin:0;font-size:26px}#dau-tu h2{margin:0 0 8px;font-size:18px;border:0;padding:0}
+#dau-tu .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+#dau-tu .mut{color:var(--muted)}#dau-tu .small{font-size:12px;color:var(--muted)}
+#dau-tu .up{color:var(--up)}#dau-tu .down{color:var(--down)}
+#dau-tu .warn{background:#fff1cc;color:#5c4300;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600}
+#dau-tu nav{display:flex;flex-wrap:wrap;gap:8px}
+#dau-tu button{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--accent);background:var(--surface);color:var(--accent);font:600 14px inherit;font-family:inherit;cursor:pointer}
+#dau-tu button[aria-selected=true]{background:var(--accent);color:var(--surface)}
+#dau-tu .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;min-width:0}
+#dau-tu .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+#dau-tu .grid.wide{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+#dau-tu .row{display:flex;flex-wrap:wrap;gap:14px}#dau-tu .row>section{flex:1 1 320px}
+#dau-tu .tab{display:flex;flex-direction:column;gap:14px}
+#dau-tu .scroll{overflow-x:auto}
+#dau-tu table{width:100%;border-collapse:collapse;font-size:14px;margin:0;display:table}
+#dau-tu th,#dau-tu td{text-align:left;padding:9px 8px;border:0;border-bottom:1px solid var(--border);vertical-align:top;background:none}
+#dau-tu thead th{font-size:12px;color:var(--muted)}
+#dau-tu tbody tr:last-child>*{border-bottom:0}
+#dau-tu .big{font-size:20px;font-weight:700}
+#dau-tu .news{padding:9px 0;border-bottom:1px solid var(--border)}#dau-tu .news:last-child{border-bottom:0}
+#dau-tu details{font-size:12px;color:var(--muted)}#dau-tu summary{cursor:pointer}
+#dau-tu input{min-height:44px;border:1px solid var(--muted);border-radius:8px;padding:8px 12px;font:inherit;max-width:100%;background:var(--surface);color:var(--text)}
+#dau-tu .form{display:flex;flex-wrap:wrap;gap:8px}#dau-tu .form input{flex:1 1 120px;min-width:0}#dau-tu .form input.long{flex-basis:260px}
+#dau-tu button.x{min-height:28px;padding:0 9px;font-size:12px;border-color:var(--border);color:var(--muted)}
+#dau-tu svg{display:block;width:100%;height:56px}
+#dau-tu polyline{stroke:var(--link)}
+#dau-tu [hidden]{display:none!important}
+</style>
+<div id="dau-tu">
+<div class="head"><h1>Bản tin đầu tư</h1><div class="small" id="capnhat"></div></div>
+<div class="warn" id="canhbao" hidden></div>
+<nav role="tablist" id="nav"></nav>
+<div id="t1" class="tab"></div><div id="t2" class="tab" hidden></div><div id="t3" class="tab" hidden></div>
+<div id="t4" class="tab" hidden></div><div id="t5" class="tab" hidden></div>
+</div>
+<noscript><p>Trang này cần bật JavaScript.</p></noscript>
+<script src="{{ '/thi-truong/data.js' | relative_url }}"></script>
+{% raw %}
+<script>
+"use strict";
+const D = window.DATA || {so:{}, tay:{}, lich:[], den:{}, capNhat:null};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v, d = 2) => Number(v).toLocaleString('vi-VN', {maximumFractionDigits:d});
+const day = s => s && /^\d{4}-\d\d-\d\d/.test(s) ? s.slice(8,10)+'/'+s.slice(5,7) : esc(s);
+const today = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Ho_Chi_Minh'});
+const dayY = s => day(s) + '/' + String(s).slice(2,4);
+const NONE = '<span class="mut">chưa có dữ liệu</span>';
+const link = (url, text) => /^https?:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+const so = k => { const x = D.so[k]; return x && !x.loi ? x : null; };
+const missing = k => NONE + (D.so[k] && D.so[k].ngayCuoi ? `<div class="small">lần lấy được gần nhất: ${day(D.so[k].ngayCuoi)}</div>` : '');
+
+// mũi tên thay đổi: unit '%' cho giá, ' điểm %' cho lãi suất
+function chg(v, unit = '%') {
+  if (v == null) return NONE;
+  const [c, a] = v > 0 ? ['up','▲'] : v < 0 ? ['down','▼'] : ['mut','▬'];
+  return `<span class="${c}">${a} ${num(Math.abs(v))}${unit}</span>`;
+}
+const unitOf = x => x.diff ? ' điểm %' : '%';
+function spark(pts, label) {
+  if (!pts || pts.length < 2) return '';
+  const v = pts.map(p => p[1]), lo = Math.min(...v), r = Math.max(...v) - lo || 1;
+  const line = v.map((y, i) => `${(i*200/(v.length-1)).toFixed(1)},${(52-(y-lo)/r*48).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 200 56" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><polyline fill="none" stroke="#1f5aa6" stroke-width="2" vector-effect="non-scaling-stroke" points="${line}"/></svg>
+  <div class="small">${esc(label)}: ${dayY(pts[0][0])} → ${dayY(pts[pts.length-1][0])} · thấp ${num(lo)} · cao ${num(Math.max(...v))}</div>`;
+}
+const table = (head, rows, min) => `<div class="scroll"><table${min ? ` style="min-width:${min}px"` : ''}><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th scope="row">${r[0]}</th>${r.slice(1).map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+const card = (title, body, cls = '') => `<section class="card ${cls}">${title ? `<h2>${title}</h2>` : ''}${body}</section>`;
+
+// ----- Tổng quan -----
+const LIGHTS = [['theGioi','Thế giới'],['vietNam','Việt Nam'],['coPhieu','Cổ phiếu VN'],['hangHoa','Hàng hóa'],['crypto','Crypto']];
+const COLORS = {xanh:'🟢 Thuận', vang:'🟡 Theo dõi', do:'🔴 Rủi ro'};
+const newsItem = (n, why) => `<div class="news"><b>${link(n.link, n.tieuDe)}</b>${why && n.viSao ? `<div class="mut">Vì sao đáng chú ý (${esc(n.chuDe)}): ${esc(n.viSao)}</div>` : ''}<div class="small">${esc(n.nguon)} · ${day(n.luc)} ${esc(String(n.luc).slice(11,16))}</div></div>`;
+function quote(label, k, d = 2) {
+  const x = so(k);
+  return [label, x ? num(x.gia, d) : missing(k), x ? chg(x.d1, unitOf(x)) : '', x ? day(x.ngay) : ''];
+}
+function chain() {
+  const step = (ten, v, unit) => `<span class="card" style="padding:8px 12px">${ten}: ${v == null ? NONE : chg(v, unit)}</span>`;
+  return card('Chuỗi tác động: số 1 tháng gần nhất', `<div class="row" style="align-items:center;gap:8px">${[
+    step('Lãi suất Fed (3 tháng)', so('fed')?.m3, ' điểm %'), step('Đô la (DXY)', so('dxy')?.m1),
+    step('USD/VND', so('usdvnd')?.m1), step('Khối ngoại 20 phiên', so('khoiNgoai')?.p20, ' tỷ'), step('VN-Index', so('vnindex')?.m1)
+  ].join('<span>→</span>')}</div><div class="small" style="margin-top:8px">Chuỗi thường gặp: Fed tăng lãi suất → đô la mạnh → tỷ giá chịu áp lực → vốn ngoại rút → cổ phiếu khó tăng. Các số trên cho biết mắt xích nào đang xảy ra, không chứng minh cái này gây ra cái kia.</div>`);
+}
+function tab1() {
+  const lights = `<div class="grid">${LIGHTS.map(([k, ten]) => { const l = D.den[k] || {lyDo:[]};
+    return `<div class="card"><div class="small">${ten}</div><div class="big">${COLORS[l.mau] || '⚪ Thiếu số'}</div><details><summary>Vì sao</summary>${l.lyDo.map(esc).join('<br>') || 'Chưa đủ số liệu'}</details></div>`; }).join('')}</div>`;
+  const tin = so('tin');
+  return lights + `<div class="row">${card('3 tin chính', tin && tin.top.length ? tin.top.map(n => newsItem(n, true)).join('') : NONE)}
+  ${card('Qua đêm', `<div class="scroll">${table(['Chỉ số','Giá','±','Ngày'], [quote('S&amp;P 500','sp500'), quote('Vàng (USD/oz)','vang',1), quote('Dầu Brent','dau'), quote('Bitcoin','btc',0)])}</div>`)}</div>` + chain();
+}
+
+// ----- Vĩ mô -----
+function auto(ten, k, fmt, unit) {
+  const x = so(k);
+  return `<div><span class="mut">${ten}</span> ${x ? `<b>${fmt(x)}</b> ${x.m1 == null ? '' : chg(x.m1, unit ?? unitOf(x)) + ' <span class="small">1 tháng</span>'}<div class="small">${esc(x.nguon)} · ${day(x.ngay)}</div>` : missing(k)}</div>`;
+}
+function hand(k) {
+  const x = D.tay[k]; if (!x) return '';
+  if (!x.chu) return `<div><span class="mut">${esc(x.ten)}</span> ${NONE}</div>`;
+  const arrow = {tang:' ▲', giam:' ▼', ngang:' ▬'}[x.huong] || '';
+  const stale = x.hetHan < today ? ' <b class="down">cần cập nhật</b>' : '';
+  return `<div><span class="mut">${esc(x.ten)}</span> <b>${esc(x.chu)}${arrow}</b>${stale}<div class="small">${x.link ? link(x.link, x.nguon) : esc(x.nguon)} · ${esc(x.ky)} · nhập tay</div></div>`;
+}
+function usdvcb() {
+  const x = so('usdVCB');
+  return `<div><span class="mut">USD bán ra (Vietcombank)</span> ${x ? `<b>${num(x.gia,0)}</b><div class="small">${day(x.ngay)}</div>` : missing('usdVCB')}</div>`;
+}
+function tab2() {
+  const pct = x => num(x.gia) + '%';
+  const yoy = (ten, k) => { const x = so(k); return `<div><span class="mut">${ten}</span> ${x ? `<b>${num(x.gia,1)}%</b> ${x.truoc == null ? "" : `<span class="small">kỳ trước ${num(x.truoc,1)}%</span>`}<div class="small">${esc(x.nguon)} · ${esc(x.ngay)}</div>` : missing(k)}</div>`; };
+  return card('Vĩ mô: thế giới và Việt Nam', table(['Nhóm','Thế giới','Việt Nam','Nghĩa là gì'], [
+    ['Lãi suất', auto('Fed (trần)','fed', pct) + auto('Mỹ 10 năm','us10y', pct), hand('lienNganHang') + hand('huyDong'), 'Lãi suất tăng thường bất lợi cho cổ phiếu: tiền gửi hấp dẫn hơn, vốn vay đắt hơn.'],
+    ['Tiền tệ', auto('DXY','dxy', x => num(x.gia)), usdvcb() + auto('USD/VND thị trường quốc tế','usdvnd', x => num(x.gia,0)) + hand('tinDung'), 'Đô la mạnh dễ khiến vốn ngoại rút. Tín dụng tăng nhanh là tiền chảy vào nền kinh tế.'],
+    ['Lạm phát', yoy('CPI Mỹ (so cùng kỳ)','cpiMy'), hand('cpiVN'), 'Lạm phát cao làm khó giảm lãi suất.'],
+    ['Tăng trưởng', yoy('GDP Mỹ (quý, quy năm)','gdpMy') + hand('pmiMy') + hand('pmiTQ'), hand('gdpVN') + hand('pmiVN') + hand('xuatKhau') + hand('fdi') + hand('dauTuCong'), 'PMI trên 50 là sản xuất mở rộng. Tăng trưởng tốt thường đỡ lợi nhuận doanh nghiệp.'],
+  ], 760));
+}
+
+// ----- Chứng khoán -----
+function tab3() {
+  const us = [['S&amp;P 500','sp500'],['Nasdaq','nasdaq'],['Dow Jones','dow'],['VIX (mức sợ hãi)','vix']].map(([t,k]) => { const x = so(k); return [t, x ? num(x.gia) : missing(k), x ? chg(x.d1) : '', x ? chg(x.m1) : '', x ? day(x.ngay) : '']; });
+  const v = so('vnindex'), f = so('khoiNgoai'), s = so('nganh');
+  const vn = [
+    ['VN-Index', v ? `${num(v.gia)} ${chg(v.d1)}` : missing('vnindex')],
+    ['1 tuần / 1 tháng / 1 năm', v ? `${chg(v.w1)} · ${chg(v.m1)} · ${chg(v.y1)}` : NONE],
+    ['Thanh khoản HOSE', v ? `${num(v.gtgd,0)} tỷ <div class="small">trung bình 20 phiên ${num(v.gtgd20,0)} tỷ</div>` : NONE],
+    ['Số mã tăng / giảm / đứng', v ? `<span class="up">${v.tang}</span> / <span class="down">${v.giam}</span> / ${v.dung}` : NONE],
+    ['Khối ngoại HOSE', f ? `${chg(f.gia,' tỷ')} <div class="small">5 phiên ${num(f.p5,0)} tỷ · 20 phiên ${num(f.p20,0)} tỷ · ▲ là mua ròng</div>` : missing('khoiNgoai')],
+  ];
+  const sectors = s ? table(['Ngành','Phiên gần nhất'], s.ds.map(([t,p]) => [esc(t), chg(p)])) + `<div class="small">${esc(s.nguon)} · ${day(s.ngay)}</div>` : missing('nganh');
+  const val = ['pe','pb'].map(k => { const x = D.tay[k];
+    if (!x || !x.chu) return `<div>${k === 'pe' ? 'P/E' : 'P/B'}: ${NONE}</div>`;
+    const stale = x.hetHan < today ? ' <b class="down">cần cập nhật</b>' : '';
+    return `<div><b>${esc(x.ten)} ${esc(x.chu)}</b>${x.moc ? ` · ${esc(x.mocTen)} ${num(x.moc)}` : ''}${stale}<div class="small">${esc(x.nguon)} · ${esc(x.ky)} · nhập tay</div></div>`; }).join('');
+  return `<div class="row">${card('Mỹ · phiên gần nhất', table(['Chỉ số','Điểm','Phiên','1 tháng','Ngày'], us))}
+  ${card('Việt Nam · phiên gần nhất', table(['Chỉ tiêu','Giá trị'], vn) + (v ? `<div class="small">${day(v.ngay)} · ${esc(v.nguon)}</div>` + spark(v.chuoi1n, '1 năm') : ''))}</div>
+  <div class="row">${card('Ngành mạnh đến yếu', sectors)}${card('Định giá VN-Index', val)}</div>`;
+}
+
+// ----- Hàng hóa & crypto -----
+function tile(ten, k, unit, d = 2) {
+  const x = so(k);
+  if (!x) return card('', `<b>${ten}</b><div>${missing(k)}</div>`);
+  return card('', `<b>${ten}</b><div class="big">${num(x.gia,d)} <span class="small">${unit}</span></div>
+  <div>${chg(x.d1)} <span class="small">${esc(x.nhan_d1 || 'phiên')}</span></div>
+  <div class="small">1 tuần ${chg(x.w1)} · 1 tháng ${chg(x.m1)} · 1 năm ${chg(x.y1)}</div>
+  ${spark(x.chuoi1t,'1 tháng')}${spark(x.chuoi1n,'1 năm')}<div class="small">${esc(x.nguon)} · ${day(x.ngay)}</div>`);
+}
+function tab4() {
+  const t = so('tongCrypto');
+  return `<div class="grid wide">${tile('Vàng (hợp đồng tương lai)','vang','USD/oz',1)}${tile('Dầu Brent','dau','USD/thùng')}${tile('Đồng','dong','USD/pound',3)}${tile('Thép HRC Mỹ','thep','USD/tấn ngắn',0)}${tile('Bitcoin','btc','USD',0)}${tile('Ethereum','eth','USD',0)}</div>`
+  + card('Tổng vốn hóa crypto', t ? `<div class="big">${num(t.gia,3)} nghìn tỷ USD ${chg(t.d1)}</div><div class="small">Bitcoin chiếm ${num(t.btc,1)}% · ${esc(t.nguon)} · ${day(t.ngay)}</div>` : missing('tongCrypto'));
+}
+
+// ----- Của tôi: chỉ lưu trên trình duyệt này -----
+const KEY = 'banTinDauTu';
+let me = {ma:[], nhatKy:[]};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.ma) && Array.isArray(s.nhatKy)) me = s; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch (e) { alert('Trình duyệt không cho lưu: ' + e.message); } }
+const CONCEPTS = [
+  ['DXY','Chỉ số đo sức mạnh đồng đô la so với một rổ tiền tệ lớn.'],
+  ['Lợi suất trái phiếu','Lãi một năm nhà đầu tư nhận nếu mua trái phiếu ở giá hiện tại. Giá trái phiếu giảm thì lợi suất tăng.'],
+  ['VIX','Đo mức biến động thị trường kỳ vọng cho S&P 500. Càng cao thì nhà đầu tư càng lo.'],
+  ['P/E','Giá chia lợi nhuận mỗi cổ phiếu. Cho biết bạn trả bao nhiêu đồng cho một đồng lãi mỗi năm.'],
+  ['P/B','Giá chia giá trị sổ sách mỗi cổ phiếu. Hay dùng cho ngân hàng.'],
+  ['CAR','Tỷ lệ an toàn vốn của ngân hàng: vốn tự có so với tài sản đã tính rủi ro.'],
+  ['PMI','Khảo sát giám đốc mua hàng. Trên 50 là sản xuất mở rộng, dưới 50 là thu hẹp.'],
+  ['Lãi suất liên ngân hàng','Lãi các ngân hàng cho nhau vay ngắn hạn. Tăng vọt là hệ thống đang thiếu tiền.'],
+  ['Biên an toàn','Mua thấp hơn giá trị bạn ước tính đủ xa để có sai vẫn không lỗ nặng.'],
+  ['Khối ngoại bán ròng','Nhà đầu tư nước ngoài bán nhiều hơn mua trong kỳ.'],
+];
+function week() {
+  const lines = [['VN-Index','vnindex'],['S&amp;P 500','sp500'],['Vàng','vang'],['Dầu Brent','dau'],['Bitcoin','btc']].map(([t,k]) => `<div>${t}: ${so(k) ? chg(so(k).w1) : NONE}</div>`).join('');
+  const f = so('khoiNgoai');
+  return lines + `<div>Khối ngoại 5 phiên: ${f ? chg(f.p5,' tỷ') : NONE}</div>`;
+}
+function watch() {
+  const all = so('coPhieu'), tin = so('tin');
+  if (!me.ma.length) return '<div class="mut">Chưa có mã nào. Thêm mã ở ô bên dưới.</div>';
+  return table(['Mã','Giá (nghìn đ)','Phiên','Vùng mua','Tin liên quan',''], me.ma.map((m, i) => {
+    const q = all && all.ds[m.ma];
+    const rel = tin ? tin.ds.filter(n => new RegExp(`(^|[^A-Za-zÀ-ỹ0-9])${m.ma}([^A-Za-zÀ-ỹ0-9]|$)`).test(n.tieuDe)).slice(0,3) : [];
+    const buy = m.vung ? `≤ ${num(m.vung)}${q && q[0] <= m.vung ? ' <b class="up">đang trong vùng</b>' : ''}` : '<span class="mut">chưa đặt</span>';
+    return [esc(m.ma), q ? num(q[0]) : NONE, q ? chg(q[1]) : '', buy, rel.map(n => `<div>${link(n.link, n.tieuDe)}</div>`).join('') || '<span class="mut">không có tiêu đề nào nhắc mã này</span>', `<button class="x" data-del="ma" data-i="${i}">Xóa</button>`];
+  }), 620) + (all ? `<div class="small">Giá đóng cửa ${day(all.ngay)} · ${esc(all.nguon)}</div>` : '');
+}
+function tab5() {
+  const c = CONCEPTS[Math.floor(Date.parse(today) / 864e5) % CONCEPTS.length];
+  const events = D.lich.filter(e => e.ngay >= today).slice(0,6).map(e => `<div>${day(e.ngay)}: ${link(e.nguon, e.ten)}</div>`).join('') || NONE;
+  return card('Mã theo dõi', watch() + `<form id="fma" class="form" style="margin-top:10px"><input name="ma" placeholder="Mã, ví dụ CTG" required pattern="[A-Za-z0-9]{3}" maxlength="3"><input name="vung" type="number" step="0.01" min="0" placeholder="Vùng mua (nghìn đ)"><button>Thêm mã</button></form><div class="small">Mã, vùng mua và nhật ký chỉ lưu trên trình duyệt này, không đưa lên GitHub.</div>`)
+  + `<div class="grid wide">${card('Lịch sắp tới', events)}${card('Khái niệm hôm nay: ' + esc(c[0]), esc(c[1]))}${card('1 tuần qua', week())}</div>`
+  + card('Nhật ký', `<form id="fnk" class="form"><input class="long" name="t" placeholder="Hôm nay tôi học được gì? Mua hoặc bán thì ghi: lý do, giá, điều gì chứng minh mình sai" required><button>Lưu</button><button type="button" id="xuat">Tải bản sao lưu</button></form>`
+    + me.nhatKy.map((n, i) => `<div class="news"><span class="small">${day(n.ngay)}</span> ${esc(n.t)} <button class="x" data-del="nhatKy" data-i="${i}">Xóa</button></div>`).join(''))
+  + card('Tin mới trong 36 giờ', `<details><summary>Mở danh sách</summary><div style="font-size:14px;color:var(--ink)">${so('tin') ? so('tin').ds.slice(0,60).map(n => newsItem(n, false)).join('') : NONE}</div></details>`);
+}
+
+function renderMine() {
+  $('t5').innerHTML = tab5();
+  $('fma').onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), ma = f.get('ma').toUpperCase();
+    me.ma = me.ma.filter(x => x.ma !== ma).concat({ma, vung: parseFloat(f.get('vung')) || null}); save(); renderMine(); };
+  $('fnk').onsubmit = e => { e.preventDefault(); me.nhatKy.unshift({ngay: today, t: new FormData(e.target).get('t')}); save(); renderMine(); };
+  $('xuat').onclick = () => { const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(me, null, 1)], {type:'application/json'})); a.download = `nhat-ky-${today}.json`; a.click(); };
+  $('t5').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Xóa dòng này?')) { me[b.dataset.del].splice(+b.dataset.i, 1); save(); renderMine(); } });
+}
+
+const TABS = ['Tổng quan · 5’','Vĩ mô · 7’','Chứng khoán · 8’','Hàng hóa & crypto · 5’','Của tôi · 5’'];
+function show(n) {
+  TABS.forEach((_, i) => { $('t'+(i+1)).hidden = i+1 !== n; $('nav').children[i].setAttribute('aria-selected', i+1 === n); });
+}
+$('nav').innerHTML = TABS.map(t => `<button role="tab">${esc(t)}</button>`).join('');
+[...$('nav').children].forEach((b, i) => b.onclick = () => { show(i+1); history.replaceState(null, '', '#t'+(i+1)); });
+$('capnhat').textContent = D.capNhat ? `Cập nhật ${D.capNhat.slice(11,16)} ngày ${day(D.capNhat)} (giờ Việt Nam)` : 'Chưa có dữ liệu';
+const fails = Object.values(D.so).filter(x => x.loi).length, age = D.capNhat ? (Date.now() - Date.parse(D.capNhat)) / 36e5 : Infinity;
+const warn = [age > 36 ? 'Số liệu đã cũ hơn 36 giờ: lịch cập nhật có thể đang lỗi.' : '', fails ? `${fails} nguồn lỗi ở lần cập nhật này, các ô đó ghi "chưa có dữ liệu".` : ''].filter(Boolean).join(' ');
+$('canhbao').textContent = warn; $('canhbao').hidden = !warn;
+$('t1').innerHTML = tab1(); $('t2').innerHTML = tab2(); $('t3').innerHTML = tab3(); $('t4').innerHTML = tab4(); renderMine();
+show(+location.hash.slice(2) || 1);
+</script>
+{% endraw %}

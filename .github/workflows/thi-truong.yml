@@ -1,0 +1,32 @@
+name: Cap nhat trang dau tu
+on:
+  workflow_dispatch:
+  schedule:
+    # Giờ UTC. 21:17 = 4:17 sáng VN, sau khi chứng khoán Mỹ đóng cửa. Lượt 22:17 dự phòng khi GitHub chạy trễ.
+    - cron: "17 21 * * *"
+    - cron: "17 22 * * *"
+permissions:
+  contents: write
+  pages: write
+concurrency: thi-truong
+jobs:
+  cap-nhat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m unittest discover -s _thi_truong -v
+      - run: python3 -u _thi_truong/fetch.py
+      - name: Luu va xuat ban
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add thi-truong/data.js
+          git diff --cached --quiet && exit 0
+          git commit -m "Du lieu dau tu $(TZ=Asia/Ho_Chi_Minh date '+%d/%m/%Y %H:%M')"
+          git pull --rebase
+          git push
+          # Commit do Actions đẩy lên không tự làm GitHub Pages dựng lại, nên phải yêu cầu.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

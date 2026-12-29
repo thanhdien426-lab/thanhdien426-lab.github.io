@@ -8,6 +8,7 @@ Web tin tức cá nhân, tĩnh, chạy bằng Jekyll mà GitHub Pages tự build
 - `index.html` — trang chủ, tự lấy số có `date` mới nhất.
 - `luu-tru.html` — trang lưu trữ (`/luu-tru/`), tự liệt kê mọi số theo tháng.
 - `_layouts/`, `_includes/issue-body.html`, `assets/style.css` — giao diện (có chế độ tối).
+- `thi-truong/` — trang Đầu tư (`/thi-truong/`); `_thi_truong/` chứa code lấy số liệu và `nhap-tay.json`. `.github/workflows/thi-truong.yml` cập nhật `thi-truong/data.js` mỗi sáng.
 - `_config.yml` — cấu hình. `SITE_URL` bên dưới là địa chỉ web thật.
 
 Trang chủ và lưu trữ **tự cập nhật** khi thêm file mới vào `_issues/` — không cần sửa tay.
@@ -28,6 +29,7 @@ Khi người dùng gõ **"bản tin sáng nay"** (hoặc "bản tin DD/MM"), là
    ```
    git add _issues/<YYYY-MM-DD>.md
    git commit -m "Bản tin <DD/MM/YYYY>"
+   git pull --rebase   # trang Đầu tư tự commit số liệu mỗi sáng, phải lấy về trước
    git push
    ```
    Nếu push lỗi (chưa đăng nhập, mất mạng), báo lỗi nguyên văn cho người dùng, không thử cách vòng.

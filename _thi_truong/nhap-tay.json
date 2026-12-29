@@ -1,0 +1,26 @@
+{
+  "_huongDan": "Số phải nhập tay vì chưa có nguồn tự động. Sửa chu (hiện trên trang), so (để tính đèn), huong (tang/giam/ngang so với kỳ trước), ky, nguon, link. Quá ngày hetHan thì trang báo cần cập nhật và đèn không dùng số đó nữa.",
+  "so": {
+    "lienNganHang": {"ten": "Liên ngân hàng qua đêm", "chu": "3,07%", "so": 3.07, "huong": "tang", "ky": "25/12/2026", "nguon": "WiData", "hetHan": "2027-01-04"},
+    "huyDong": {"ten": "Huy động 12 tháng (BIDV, VCB, CTG)", "chu": "6,8%", "ky": "24/12/2026", "nguon": "Bản tin 24/12", "link": "https://thanhdien426-lab.github.io/2026-12-24/", "hetHan": "2027-01-24"},
+    "tinDung": {"ten": "Tín dụng so với cuối 2025", "chu": "+15,5%", "ky": "đến 21/12/2026", "nguon": "Thời báo Tài chính", "link": "https://thoibaotaichinhvietnam.vn/khoang-3-trieu-ty-dong-qua-omo-cung-20-ty-usd-hoan-doi-ngoai-te-tiep-suc-thanh-khoan-tin-dung-tang-15-5-208895.html", "hetHan": "2027-01-20"},
+    "cpiVN": {"ten": "CPI so cùng kỳ", "chu": "3,14%", "ky": "tháng 11/2026", "nguon": "Cục Thống kê", "link": "https://thitruongtaichinhtiente.vn/11-thang-nam-2026-cpi-tang-4-44-lam-phat-co-ban-tang-4-19-87488.html", "hetHan": "2027-01-07"},
+    "gdpVN": {"ten": "GDP so cùng kỳ", "chu": "9,95%", "huong": "tang", "ky": "quý III/2026", "nguon": "Cục Thống kê", "link": "https://www.nso.gov.vn/du-lieu-va-so-lieu-thong-ke/2026/10/bao-cao-tinh-hinh-kinh-te-xa-hoi-quy-iii-va-9-thang-nam-2026/", "hetHan": "2027-01-07"},
+    "pmiVN": {"ten": "PMI sản xuất", "chu": "52,1", "so": 52.1, "huong": "giam", "ky": "tháng 11/2026", "nguon": "CafeF, S&P Global", "link": "https://cafef.vn/pmi-nganh-san-xuat-cua-viet-nam-dieu-chinh-nhe-trong-thang-11-chuyen-gia-quoc-te-noi-gi-ve-nghich-ly-don-hang-moi-tang-nhung-viec-lam-van-giam-4-thang-lien-tiep-188261201080313451.chn", "hetHan": "2027-01-05"},
+    "xuatKhau": {"ten": "Xuất khẩu so cùng kỳ", "chu": "+31,0%", "ky": "11 tháng 2026", "nguon": "Cục Thống kê", "link": "https://www.nso.gov.vn/tin-tuc-thong-ke/2026/12/mot-so-net-chinh-tinh-hinh-kinh-te-xa-hoi-thang-11-va-11-thang-nam-2026/", "hetHan": "2027-01-07"},
+    "fdi": {"ten": "FDI thực hiện so cùng kỳ", "chu": "+13,6% (26,8 tỷ USD)", "ky": "11 tháng 2026", "nguon": "Cục Thống kê", "link": "https://www.nso.gov.vn/bai-top/2026/12/bao-cao-tinh-hinh-kinh-te-xa-hoi-thang-muoi-mot-va-11-thang-nam-2026/", "hetHan": "2027-01-07"},
+    "dauTuCong": {"ten": "Đầu tư công thực hiện", "chu": "+20,1% (77,4% kế hoạch)", "ky": "11 tháng 2026", "nguon": "Cục Thống kê", "link": "https://www.nso.gov.vn/bai-top/2026/12/bao-cao-tinh-hinh-kinh-te-xa-hoi-thang-muoi-mot-va-11-thang-nam-2026/", "hetHan": "2027-01-07"},
+    "pmiMy": {"ten": "PMI Mỹ (ISM)", "chu": "55,4", "huong": "giam", "ky": "tháng 11/2026", "nguon": "ISM", "link": "https://www.ismworld.org/supply-management-news-and-reports/reports/ism-report-on-business/pmi/november/", "hetHan": "2027-01-06"},
+    "pmiTQ": {"ten": "PMI Trung Quốc", "chu": "49,4", "huong": "tang", "ky": "tháng 11/2026", "nguon": "NBS", "link": "https://www.stats.gov.cn/english/PressRelease/202612/t20261201_1965979.html", "hetHan": "2027-01-02"},
+    "pe": {"ten": "P/E", "chu": "9,88", "so": 9.88, "moc": 12.7, "mocTen": "trung vị 5 năm", "ky": "28/12/2026", "nguon": "WiData", "hetHan": "2027-01-11"},
+    "pb": {"ten": "P/B", "chu": null}
+  },
+  "lich": [
+    {"ngay": "2027-01-13", "ten": "Mỹ công bố CPI tháng 12", "nguon": "https://www.bls.gov/schedule/news_release/cpi.htm"},
+    {"ngay": "2027-01-27", "ten": "Fed họp 26–27/1, kết quả rạng sáng 28/1 giờ VN", "nguon": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"},
+    {"ngay": "2027-02-11", "ten": "Mỹ công bố CPI tháng 1", "nguon": "https://www.bls.gov/schedule/news_release/cpi.htm"},
+    {"ngay": "2027-03-17", "ten": "Fed họp 16–17/3, có dự báo kinh tế mới", "nguon": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"},
+    {"ngay": "2027-04-28", "ten": "Fed họp 27–28/4", "nguon": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"},
+    {"ngay": "2027-06-09", "ten": "Fed họp 8–9/6, có dự báo kinh tế mới", "nguon": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"}
+  ]
+}
